@@ -1,0 +1,31 @@
+name: Cleanup cron
+
+# Gọi cleanupTrigger mỗi đêm 01:00 giờ VN (18:00 UTC).
+# Thay thế Cloudflare Worker (cf-workers/) — không cần tài khoản Cloudflare.
+# Cần 2 GitHub Secrets (Settings → Secrets and variables → Actions):
+#   SITE_URL        = https://<tên-site>.netlify.app   (không có dấu / ở cuối)
+#   CLEANUP_SECRET  = cùng giá trị với env CLEANUP_SECRET trên Netlify
+# Lưu ý: nếu repo public và 60 ngày không có commit, GitHub tự tắt cron — bấm
+# "Enable workflow" trong tab Actions để bật lại. Chạy thử tay: Actions → Run workflow.
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gọi cleanupTrigger
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CLEANUP_SECRET: ${{ secrets.CLEANUP_SECRET }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$CLEANUP_SECRET" ]; then
+            echo "::error::Thiếu secret SITE_URL hoặc CLEANUP_SECRET"
+            exit 1
+          fi
+          curl -sS --fail-with-body --max-time 30 -X POST \
+            -H "X-Cleanup-Secret: $CLEANUP_SECRET" \
+            "${SITE_URL%/}/.netlify/functions/cleanupTrigger"

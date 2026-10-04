@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Repo chưa có package-lock.json nên dùng npm install (không dùng npm ci).
+      # Nếu sau này commit package-lock.json, đổi thành `npm ci` và bật cache: npm.
+      - name: Cài dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build frontend (vite)
+        run: npm run build
+
+      - name: Unit tests
+        run: npm run test:unit

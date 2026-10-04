@@ -1,0 +1,248 @@
+rules_version = '2';
+
+// ═══════════════════════════════════════════════════════════════════
+//  Lama Stylers — Firestore Security Rules
+//  Version: 2.2.2  |  2026-08-14
+//
+//  Nguyên tắc:
+//  • Mọi collection mặc định DENY ALL
+//  • Client chỉ đọc/ghi data của chính họ (user-scoped)
+//  • Premium fields (isPremium, premiumExpiry...) — server-only write
+//  • rate_limits, processed_webhooks, generation_locks,
+//    transactions  — server-only
+//  • clothing_items hard-delete bị chặn (dùng API deleteClothing)
+// ═══════════════════════════════════════════════════════════════════
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helpers ──────────────────────────────────────────────────
+    function isAuthed() {
+      return request.auth != null;
+    }
+
+    function isOwnerUid(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // BUG ĐÃ FIX: bản cũ dùng request.resource.data.keys().hasAny([...]) cho
+    // CẢ create lẫn update. Với update, request.resource.data là document ĐÃ
+    // MERGE (toàn bộ field cũ + field mới), không phải riêng phần client gửi
+    // lên — nên hễ user đã có field 'credits'/'isPremium' (set bởi server
+    // ngay sau khi tạo tài khoản qua ensureUserDoc/bootstrapUserDoc, tức là
+    // ~100% user thật) thì MỌI update() sau đó vào users/{uid} — kể cả update
+    // không đụng tới các field đó, ví dụ đổi avatar, lưu bodyMeasurements, lưu
+    // Gemini API key, đăng ký fcmToken — đều bị permission-denied vĩnh viễn,
+    // vì rule thấy field đó tồn tại trong doc kết quả là chặn ngay.
+    // (Xem: https://firebase.google.com/docs/firestore/security/rules-fields
+    //  — "request.resource.data.keys() represents the complete document as it
+    //  would look after the update... use diff() instead.")
+    // Fix: tách riêng hàm cho create (kiểm tra field trong payload tạo mới,
+    // đúng vì lúc đó chưa có doc cũ) và update (kiểm tra field NÀO THỰC SỰ
+    // THAY ĐỔI qua diff().affectedKeys(), không quan tâm field cũ có sẵn).
+    function noCreatePremiumFields() {
+      return !(request.resource.data.keys().hasAny([
+        'isPremium', 'premiumExpiry', 'premiumSource',
+        'premiumPackage', 'premiumActivatedAt'
+      ]));
+    }
+
+    function noUpdatePremiumFields() {
+      return !(request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'isPremium', 'premiumExpiry', 'premiumSource',
+        'premiumPackage', 'premiumActivatedAt'
+      ]));
+    }
+
+    // credits, lastCreditDate, firstUploadCredited — server-only via Admin SDK.
+    // Client không được tự cộng/trừ; dùng Netlify Functions grantCredits / deductCredits.
+    function noCreateCreditFields() {
+      return !(request.resource.data.keys().hasAny([
+        'credits', 'lastCreditDate', 'firstUploadCredited'
+      ]));
+    }
+
+    function noUpdateCreditFields() {
+      return !(request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'credits', 'lastCreditDate', 'firstUploadCredited'
+      ]));
+    }
+
+    function userIdUnchanged() {
+      return !('userId' in request.resource.data.diff(resource.data).affectedKeys());
+    }
+
+    // ── users/{uid} ───────────────────────────────────────────────
+    match /users/{uid} {
+      allow read: if isOwnerUid(uid);
+      allow create: if isOwnerUid(uid) && noCreatePremiumFields() && noCreateCreditFields();
+      allow update: if isOwnerUid(uid) && noUpdatePremiumFields() && noUpdateCreditFields();
+      allow delete: if isOwnerUid(uid);
+    }
+
+    // ── users/{uid}/styleHistory/{month} ──────────────────────────
+    // StyleAnalysisPage.jsx ghi/đọc snapshot thống kê theo tháng của CHÍNH user.
+    // match /users/{uid} ở trên KHÔNG phủ subcollection → trước đây bị catch-all deny.
+    match /users/{uid}/styleHistory/{month} {
+      allow read, write: if isOwnerUid(uid);
+    }
+
+    // ── clothing_items/{itemId} ───────────────────────────────────
+    // Hard-delete chặn hoàn toàn — client dùng API deleteClothing
+    match /clothing_items/{itemId} {
+      allow read:   if isAuthed() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthed() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthed()
+        && resource.data.userId == request.auth.uid
+        && userIdUnchanged();
+      allow delete: if false;
+    }
+
+    // ── pending_uploads/{imagePublicId} ───────────────────────────
+    match /pending_uploads/{imagePublicId} {
+      allow read:   if isAuthed() && resource.data.uid == request.auth.uid;
+      allow create: if isAuthed() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAuthed() && resource.data.uid == request.auth.uid;
+      allow update:  if false;
+    }
+
+    // ── outfits/{outfitId} ────────────────────────────────────────
+    match /outfits/{outfitId} {
+      allow read:   if isAuthed() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthed() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthed()
+        && resource.data.userId == request.auth.uid
+        && userIdUnchanged();
+      allow delete: if isAuthed() && resource.data.userId == request.auth.uid;
+    }
+
+    // ── favorites/{favId} ─────────────────────────────────────────
+    match /favorites/{favId} {
+      allow read:   if isAuthed() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthed() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuthed() && resource.data.userId == request.auth.uid;
+      allow update: if false;
+    }
+
+    // ── outfit_feedback/{uid}_{outfitId} ────────────────────────────
+    // Đọc để biết đã vote outfit này chưa (hiện đúng trạng thái nút 👍/👎).
+    // Ghi CHỈ qua server (submitOutfitFeedback.js, Admin SDK) — cần transaction
+    // đọc-sửa-đúng khi đổi vote, không an toàn nếu để client tự ghi.
+    match /outfit_feedback/{feedbackId} {
+      allow read:  if isAuthed() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // ── notifications/{notifId} ───────────────────────────────────
+    // Create: client tự tạo cho CHÍNH MÌNH (userId phải khớp request.auth.uid).
+    // Trước đây "server only" nhưng không có backend function nào từng viết
+    // phần tạo notification (chỉ có 2 nơi ĐỌC: exportUserData.js,
+    // getNotifications.js) — collection này không có cách nào được ghi từ
+    // cả 2 phía, khiến checkDailySuggestion/notificationTemplates.js (client,
+    // đã viết sẵn đầy đủ) luôn thất bại âm thầm. Chỉ hiển thị cho chính chủ
+    // (không phải dữ liệu tài chính/nhạy cảm, không gửi cho user khác) nên
+    // self-create an toàn — không cho set isRead=true ngay lúc tạo (phải bắt
+    // đầu là false, chỉ update sau mới được đổi).
+    match /notifications/{notifId} {
+      allow read:   if isAuthed() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthed()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.isRead == false;
+      allow update: if isAuthed()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isAuthed() && resource.data.userId == request.auth.uid;
+    }
+
+    // outfit_generation_jobs: rule đã xoá — di sản kiến trúc Background
+    // Functions cũ, 0 chỗ nào trong code (client lẫn server) còn tạo/đọc
+    // collection này từ khi generateOutfits chuyển hẳn sang sync (xem
+    // CHANGELOG_NETLIFY_MIGRATION.md). Re-confirm lại 0 usage trước khi xoá
+    // (FIX_NOTES.md mục D11). Nếu còn document cũ trong Firestore, chúng sẽ
+    // rơi vào catch-all deny mặc định ở cuối file — vẫn an toàn.
+
+    // ── havy_quota/{uid}/daily/{dateKey} ─────────────────────────
+    match /havy_quota/{uid}/daily/{dateKey} {
+      allow read, write: if false;
+    }
+
+    // ── rate_limits — server only ─────────────────────────────────
+    match /rate_limits/{docId} {
+      allow read, write: if false;
+    }
+
+    // ── processed_webhooks — server only ─────────────────────────
+    match /processed_webhooks/{docId} {
+      allow read, write: if false;
+    }
+
+    // ── feedback_attempts — server only (rate limit theo IP cho sendFeedback.js) ──
+    match /feedback_attempts/{docId} {
+      allow read, write: if false;
+    }
+
+    // ── export_attempts — server only (rate limit theo uid cho exportUserData.js) ──
+    match /export_attempts/{docId} {
+      allow read, write: if false;
+    }
+
+    // ── transactions ──────────────────────────────────────────────
+    // Client: create own pending txn, read own, cancel (pending→cancelled) own.
+    // Server: set completed/underpaid (write via Admin SDK, bypasses rules).
+    match /transactions/{txnId} {
+      // Read own transaction (để onSnapshot theo dõi status)
+      allow read: if isAuthed() && resource.data.userId == request.auth.uid;
+
+      // Create: chỉ pending, chỉ của chính mình, không cho set status bất kỳ giá trị nào khác
+      allow create: if isAuthed()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      // Update: chỉ được đổi status pending → cancelled (cancel từ client)
+      allow update: if isAuthed()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'cancelledAt']);
+    }
+
+    // ── feedbacks ─────────────────────────────────────────────────
+    // Client: create only (authenticated). Read/edit/delete = server/admin only.
+    match /feedbacks/{fbId} {
+      allow create: if isAuthed()
+        && request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if false;
+    }
+
+    // ── deletion_requests ────────────────────────────────────────
+    // BUG ĐÃ FIX: collection này được client ghi trực tiếp
+    // (SettingsPage.jsx → "Yêu cầu xoá dữ liệu") nhưng CHƯA TỪNG có rule
+    // match riêng — bị CATCH-ALL DENY ở cuối file chặn ngay từ đầu, mọi
+    // request đều permission-denied vĩnh viễn (không phải lỗi tạm thời,
+    // bấm lại cũng không khác gì). Tính năng GDPR "quyền được xoá dữ
+    // liệu" trong PrivacyPolicyPage.jsx vì vậy chưa từng hoạt động thật.
+    // Client: create only (authenticated, field 'uid' — xem SettingsPage.jsx).
+    // Read/edit/delete = server/admin only (xử lý thủ công trong 30 ngày).
+    match /deletion_requests/{reqId} {
+      allow create: if isAuthed()
+        && request.resource.data.uid == request.auth.uid;
+      allow read, update, delete: if false;
+    }
+
+    // ── generation_locks — server only ────────────────────────────
+    match /generation_locks/{docId} {
+      allow read, write: if false;
+    }
+
+    // ── _health — server only ─────────────────────────────────────
+    match /_health/{docId} {
+      allow read, write: if false;
+    }
+
+    // ── CATCH-ALL DENY ────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

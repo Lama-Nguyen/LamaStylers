@@ -1,0 +1,181 @@
+[build]
+  command   = "npm run build"
+  publish   = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+  # Netlify secrets scanning làm FAIL build nếu thấy giá trị env var trong bundle.
+  # Các biến VITE_* bị Vite nhúng vào JS phía client BY DESIGN (Firebase web config là public),
+  # nên phải khai báo omit. KHÔNG thêm key bí mật thật (API key, secret, private key) vào đây.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_FIREBASE_API_KEY,VITE_FIREBASE_AUTH_DOMAIN,VITE_FIREBASE_PROJECT_ID,VITE_FIREBASE_STORAGE_BUCKET,VITE_FIREBASE_MESSAGING_SENDER_ID,VITE_FIREBASE_APP_ID,VITE_FIREBASE_MEASUREMENT_ID,VITE_RECAPTCHA_SITE_KEY,VITE_SENTRY_DSN_FRONTEND,VITE_ADSENSE_PUBLISHER_ID,VITE_ADSENSE_REWARDED_SLOT,VITE_ADSENSE_TEST_MODE,VITE_NETLIFY_API_BASE,ALLOWED_ORIGINS,FIREBASE_PROJECT_ID,FIREBASE_STORAGE_BUCKET,CLOUDINARY_CLOUD_NAME,EMAIL_FROM,SEPAY_EXPECTED_ACCOUNT,SENTRY_DSN_SERVER,SENTRY_DSN"
+
+[functions]
+  directory    = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Netlify Free tier: timeout tối đa 10 giây cho tất cả functions.
+# withTimeoutGuard(8500ms) trong từng function đảm bảo AI call
+# kết thúc gracefully trước khi Netlify hard-kill tại 10s.
+
+[functions.generateOutfits]
+  timeout = 10
+
+[functions.editOutfit]
+  timeout = 10
+
+[functions.submitOutfitFeedback]
+  timeout = 10
+
+[functions.analyzeClothing]
+  timeout = 10
+
+[functions.bootstrapUserDoc]
+  timeout = 10
+
+[functions.havySuggestOutfit]
+  timeout = 10
+
+[functions.enhanceClothingAnalysis]
+  timeout = 10
+
+[functions.generateStyleInsight]
+  timeout = 10
+
+[functions.removeBackground]
+  timeout = 10
+
+[functions.uploadImage]
+  timeout = 10
+
+[functions.deleteImage]
+  timeout = 10
+
+[functions.deleteImages]
+  timeout = 10
+
+[functions.getCloudinarySignature]
+  timeout = 10
+
+[functions.getWardrobe]
+  timeout = 10
+
+[functions.deleteClothing]
+  timeout = 10
+
+[functions.getNotifications]
+  timeout = 10
+
+[functions.sendFeedback]
+  timeout = 10
+
+[functions.redeemGiftCode]
+  timeout = 10
+
+[functions.deleteAccountData]
+  timeout = 10
+
+[functions.exportUserData]
+  timeout = 10
+
+[functions.getGenerationCreditsStatus]
+  timeout = 10
+
+[functions.cleanupTrigger]
+  timeout = 10
+
+[functions.health]
+  timeout = 10
+
+[functions.grantBonusGeneration]
+  timeout = 10
+
+[functions.sepayWebhook]
+  timeout = 10
+
+[functions.grantCredits]
+  timeout = 10
+
+[functions.sendOutfitCreatedEmail]
+  timeout = 10
+
+[[redirects]]
+  from   = "/api/:fn"
+  to     = "/.netlify/functions/:fn"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/*"
+  to     = "/index.html"
+  status = 200
+
+[dev]
+  command    = "npm run dev"
+  port       = 5173
+  targetPort = 5173
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options        = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy        = "strict-origin-when-cross-origin"
+    Permissions-Policy     = "camera=(self), microphone=(), geolocation=()"
+    Content-Security-Policy = """
+      default-src 'self';
+      script-src 'self' 'unsafe-inline' 'unsafe-eval'
+        https://*.firebaseapp.com
+        https://*.googleapis.com
+        https://apis.google.com
+        https://www.gstatic.com
+        https://www.google.com
+        https://cdn.jsdelivr.net
+        https://pagead2.googlesyndication.com
+        https://partner.googleadservices.com
+        https://tpc.googlesyndication.com
+        https://www.googletagservices.com
+        https://www.google-analytics.com
+        https://www.googletagmanager.com;
+      style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+      img-src 'self' data: blob:
+        https://res.cloudinary.com
+        https://lh3.googleusercontent.com
+        https://img.vietqr.io
+        https://pagead2.googlesyndication.com
+        https://*.googlesyndication.com
+        https://googleads.g.doubleclick.net
+        https://www.google-analytics.com
+        https://www.googletagmanager.com;
+      connect-src 'self'
+        https://*.netlify.app
+        https://*.firebaseio.com
+        https://*.googleapis.com
+        https://api.cloudinary.com
+        https://api.telegram.org
+        https://sentry.io
+        https://*.ingest.sentry.io
+        https://*.google-analytics.com
+        https://*.analytics.google.com
+        https://stats.g.doubleclick.net
+        https://pagead2.googlesyndication.com
+        wss://*.firebaseio.com;
+      font-src 'self' data: https://fonts.gstatic.com;
+      frame-src
+        https://*.firebaseapp.com
+        https://googleads.g.doubleclick.net
+        https://tpc.googlesyndication.com
+        https://accounts.google.com
+        https://www.google.com;
+    """
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Service worker phải luôn được kiểm tra bản mới (không cache lâu)
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"

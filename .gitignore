@@ -1,0 +1,26 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Biến môi trường / khoá bí mật (KHÔNG commit)
+.env
+.env.*
+!.env.local.example
+*.pem
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# Netlify / Firebase local
+.netlify/
+.firebase/
+firebase-debug.log*
+firestore-debug.log
+ui-debug.log
+
+# Log & hệ điều hành & editor
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
