@@ -68,8 +68,8 @@ export default function OfflineBanner() {
       aria-live="polite"
       style={{
         position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
-        background: reconnecting ? '#10B981' : '#F59E0B',
-        color: '#1A1025',
+        background: reconnecting ? '#10B981' : 'var(--gold)',
+        color: 'var(--bg-primary)',
         padding: '8px 16px',
         textAlign: 'center',
         fontSize: 13,

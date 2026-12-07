@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate }                  from 'react-router-dom'
 import { useAuth }                      from '../hooks/useAuth.jsx'
+import MissionsPanel                    from './MissionsPanel'
+import { fetchMissions }                from '../services/creditService'
+import { isPremiumPurchaseEnabled }     from '../lib/premiumVisibility'
 
 const LOW_CREDIT_WARNED_KEY = 'lama_low_credit_warned'
 
 export default function CreditBadge() {
-  const { profile, isPremium } = useAuth()
+  const { user, profile, isPremium } = useAuth()
   const navigate               = useNavigate()
   const credits = profile?.credits ?? 0
 
@@ -14,6 +17,21 @@ export default function CreditBadge() {
   const [shake, setShake]     = useState(false)
   const [pulse, setPulse]     = useState(false)
   const [showTooltip, setShowTooltip] = useState(false)
+  const [claimable, setClaimable] = useState(0)
+
+  // Chấm đỏ "có nhiệm vụ nhận được" — chỉ báo, KHÔNG tự cộng credit.
+  useEffect(() => {
+    if (!user?.uid) return undefined
+    let alive = true
+    const refresh = () => {
+      fetchMissions()
+        .then(r => { if (alive) setClaimable((r.missions || []).filter(m => m.status === 'claimable').length) })
+        .catch(() => {})
+    }
+    refresh()
+    window.addEventListener('lama:missionsChanged', refresh)
+    return () => { alive = false; window.removeEventListener('lama:missionsChanged', refresh) }
+  }, [user?.uid])
 
   useEffect(() => {
     const prev = prevCreditsRef.current
@@ -51,50 +69,37 @@ export default function CreditBadge() {
   if (isPremium) {
     return (
       <div style={badgeContainerStyle}>
-        <div style={{ ...badgeStyle, background: 'linear-gradient(135deg, #7C3AED, #6D28D9)', color: '#fff', cursor: 'default' }}>
-          ✦ Premium
-        </div>
+        {showTooltip && (
+          <MissionsPanel onClose={() => setShowTooltip(false)} onClaimableChange={setClaimable} />
+        )}
+        <button
+          type="button"
+          onClick={() => setShowTooltip(v => !v)}
+          aria-expanded={showTooltip}
+          style={{ ...badgeStyle, border: 'none', background: 'linear-gradient(135deg, var(--btn-primary), var(--btn-primary-dark))', color: '#fff', cursor: 'pointer', pointerEvents: 'auto' }}
+          title="Premium đang bật; credits là số dư quà tặng riêng. Bấm để xem nhiệm vụ."
+        >
+          ✦ Premium <span style={{ opacity: 0.85 }}>·</span> ⚡ {credits.toLocaleString('vi-VN')}
+          {claimable > 0 && <span aria-label={`${claimable} nhiệm vụ có thể nhận`} style={dotStyle} />}
+        </button>
       </div>
     )
   }
 
   const isLow   = credits < 3
   const isMid   = credits >= 3 && credits < 10
-  const color   = isLow ? '#EF4444' : isMid ? '#F59E0B' : '#10B981'
-  const bg      = isLow ? 'rgba(239,68,68,0.12)' : isMid ? 'rgba(245,158,11,0.12)' : 'rgba(16,185,129,0.12)'
+  const color   = isLow ? '#EF4444' : isMid ? 'var(--gold)' : '#10B981'
+  const bg      = isLow ? 'rgba(239,68,68,0.12)' : isMid ? 'rgba(var(--gold-rgb),0.12)' : 'rgba(16,185,129,0.12)'
 
   return (
     <div style={badgeContainerStyle}>
       {}
       {showTooltip && (
-        <div style={{
-          position: 'absolute', right: 0, top: '110%', marginTop: 4,
-          background: '#1E1535', border: '1px solid rgba(139,92,246,0.3)',
-          borderRadius: 10, padding: 12, minWidth: 200, zIndex: 100,
-          boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
-          pointerEvents: 'auto',
-        }}>
-          <p style={{ color: '#A78BFA', fontSize: 12, fontWeight: 600, marginBottom: 8 }}>⚡ Kiếm thêm credit:</p>
-          <ul style={{ color: '#A598C7', fontSize: 11, paddingLeft: 14, margin: 0, lineHeight: 1.9 }}>
-            <li>Đăng nhập mỗi ngày: +2</li>
-            <li>Upload quần áo đầu tiên: +3</li>
-          </ul>
-          <button
-            onClick={() => { setShowTooltip(false); navigate('/settings') }}
-            style={{
-              marginTop: 8, width: '100%', padding: '6px 0',
-              background: 'linear-gradient(135deg,#8B5CF6,#6D28D9)',
-              border: 'none', borderRadius: 6, color: '#fff',
-              fontSize: 11, fontWeight: 600, cursor: 'pointer',
-            }}
-          >
-            👑 Nâng cấp Premium
-          </button>
-          <button
-            onClick={() => setShowTooltip(false)}
-            style={{ position: 'absolute', top: 6, right: 8, background: 'none', border: 'none', color: '#6B7280', cursor: 'pointer', fontSize: 14 }}
-          >×</button>
-        </div>
+        <MissionsPanel
+          onClose={() => setShowTooltip(false)}
+          onUpgrade={isPremiumPurchaseEnabled() ? () => { setShowTooltip(false); navigate('/settings') } : undefined}
+          onClaimableChange={setClaimable}
+        />
       )}
 
       <div
@@ -108,12 +113,17 @@ export default function CreditBadge() {
           cursor: 'pointer',
           pointerEvents: 'auto',
         }}
-        title={isLow ? 'Sắp hết credit — bấm để xem cách kiếm thêm' : 'Credit còn lại'}
+        title={isLow ? 'Sắp hết credit — bấm để xem nhiệm vụ kiếm thêm' : 'Credit còn lại — bấm để xem nhiệm vụ'}
+        role="button"
+        tabIndex={0}
+        aria-expanded={showTooltip}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowTooltip(v => !v) } }}
       >
         <span style={{ fontSize: 12 }}>⚡</span>
         <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, fontSize: 13 }}>
           {credits}
         </span>
+        {claimable > 0 && <span aria-label={`${claimable} nhiệm vụ có thể nhận`} style={dotStyle} />}
         {isLow && (
           <span style={{ fontSize: 10, fontWeight: 600, color: '#EF4444', marginLeft: 2 }}>
             sắp hết
@@ -171,4 +181,8 @@ const badgeStyle = {
   gap: 5, borderRadius: 20, padding: '5px 10px',
   backdropFilter: 'blur(8px)', boxShadow: '0 2px 12px rgba(0,0,0,0.3)',
   transition: 'color 0.4s, background 0.4s', userSelect: 'none',
+}
+const dotStyle = {
+  position: 'absolute', top: -3, right: -3, width: 10, height: 10,
+  borderRadius: '50%', background: '#EF4444', border: '2px solid var(--bg-primary)',
 }
