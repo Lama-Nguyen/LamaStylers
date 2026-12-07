@@ -1,0 +1,83 @@
+{
+  "startedAt": "2026-12-01T14:09:11.525Z",
+  "steps": {
+    "modal-ready-with-image": {
+      "at": "2026-12-01T14:09:12.895Z",
+      "elapsedMs": 1370
+    },
+    "clicked-remove-background": {
+      "at": "2026-12-01T14:09:13.067Z",
+      "elapsedMs": 1542
+    },
+    "done-badge-visible": {
+      "at": "2026-12-01T14:09:42.791Z",
+      "elapsedMs": 31266
+    },
+    "restored-original": {
+      "at": "2026-12-01T14:09:43.577Z",
+      "elapsedMs": 32053
+    }
+  },
+  "network": {
+    "staticimglyRequests": [],
+    "failedRequests": []
+  },
+  "finishedAt": "2026-12-01T14:09:43.980Z",
+  "totalMs": 32455,
+  "errors": {
+    "pageErrors": [],
+    "consoleErrors": [
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Load wardrobe error: {message: TypeError: Failed to fetch, details: TypeError: Failed to fetch\n    at http://localhost…st:4173/assets/WardrobePage-BHRonUan.js:105:65685, hint: , code: }",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+      "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED"
+    ],
+    "failedRequests": [
+      "GET https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,500;1,600&family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "POST https://dummy.supabase.co/rest/v1/notifications?select=* — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "HEAD https://dummy.supabase.co/rest/v1/notifications?select=*&user_id=eq.e2e-user-0001&is_read=eq.false — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "POST http://localhost:4173/api/missions — HTTP 500",
+      "GET https://dummy.supabase.co/rest/v1/clothing_items?select=*&user_id=eq.e2e-user-0001&deleted_at=is.null&order=created_at.desc — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "POST http://localhost:4173/api/getGenerationCreditsStatus — HTTP 500",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "HEAD https://dummy.supabase.co/rest/v1/notifications?select=*&user_id=eq.e2e-user-0001&is_read=eq.false — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/clothing_items?select=*&user_id=eq.e2e-user-0001&deleted_at=is.null&order=created_at.desc — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "POST http://localhost:4173/api/getGenerationCreditsStatus — HTTP 500",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "HEAD https://dummy.supabase.co/rest/v1/notifications?select=*&user_id=eq.e2e-user-0001&is_read=eq.false — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/clothing_items?select=*&user_id=eq.e2e-user-0001&deleted_at=is.null&order=created_at.desc — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "POST http://localhost:4173/api/getGenerationCreditsStatus — HTTP 500",
+      "HEAD https://dummy.supabase.co/rest/v1/notifications?select=*&user_id=eq.e2e-user-0001&is_read=eq.false — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/clothing_items?select=*&user_id=eq.e2e-user-0001&deleted_at=is.null&order=created_at.desc — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED",
+      "GET https://dummy.supabase.co/rest/v1/profiles?select=*&id=eq.e2e-user-0001 — net::ERR_TUNNEL_CONNECTION_FAILED"
+    ]
+  }
+}
