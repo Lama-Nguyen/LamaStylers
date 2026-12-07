@@ -1,6 +1,14 @@
-import { getColorString } from './wardrobeService'
+import { getColorString } from './colorUtils'
 
-const TOP_K = 8
+// LƯU Ý (nâng cấp RAG hybrid 29/11/2026): file này giờ chỉ còn là FALLBACK
+// phía client. Luồng chính đã chuyển sang server: havySuggestOutfit gọi
+// api/_lib/upstashVector.ts (hard filter + embedding Gemini
+// text-embedding-004 + Upstash Vector) để lấy tủ đồ thật từ Supabase. Client vẫn
+// build wardrobeContext bằng retrieveRelevantItems() như trước để server có
+// cái dùng khi embedding chưa có / embed lỗi — đừng xóa file này.
+// Xem: api/havySuggestOutfit.ts, api/_lib/upstashVector.ts.
+
+const TOP_K = 12
 
 const COLOR_ALIASES = {
   'xanh':    ['xanh', 'xanh lam', 'xanh navy', 'xanh dương', 'xanh lá', 'xanh rêu', 'xanh mint', 'xanh ngọc'],
@@ -36,6 +44,7 @@ function scoreItem(item, queryLower, queryWords) {
 
   const fields = [
     item.type,
+    item.name,
     getColorString(item.color),
     item.pattern,
     item.material,
@@ -147,7 +156,10 @@ export function serializeForPrompt(items, total = 0) {
   }
 
   const lines = items.map(item => {
-    const parts = [`Loại: ${item.type || '?'}`]
+    const parts = []
+    if (item.id) parts.push(`ID: ${item.id}`)
+    if (item.name) parts.push(`Tên: ${item.name}`)
+    parts.push(`Loại: ${item.type || '?'}`)
     const itemColorStr = getColorString(item.color)
     if (itemColorStr && itemColorStr !== 'Khác')    parts.push(`màu ${itemColorStr}`)
     if (item.pattern && item.pattern !== 'Trơn') parts.push(`họa tiết ${item.pattern}`)
@@ -155,6 +167,8 @@ export function serializeForPrompt(items, total = 0) {
     if (item.fit)      parts.push(`form ${item.fit}`)
     if (item.occasion && item.occasion !== 'Bất kỳ') parts.push(`dịp ${item.occasion}`)
     if (item.season && item.season !== 'Bất kỳ')    parts.push(`mùa ${item.season}`)
+    if (item.notes) parts.push(`ghi chú ${String(item.notes).slice(0, 120)}`)
+    if (Array.isArray(item.tags) && item.tags.length) parts.push(`nhãn ${item.tags.slice(0, 5).join(', ')}`)
     return `- ${parts.join(', ')}`
   })
 
@@ -163,6 +177,13 @@ export function serializeForPrompt(items, total = 0) {
     : `TỦ ĐỒ CỦA ANH/CHỊ (${items.length} món):`
 
   return `${header}\n${lines.join('\n')}`
+}
+
+export function buildWardrobeContext(items, { unavailable = false, total } = {}) {
+  if (unavailable) {
+    return 'KHÔNG THỂ TRUY XUẤT TỦ ĐỒ HIỆN TẠI DO LỖI TẢI. Không được kết luận tủ đồ trống; hãy nói rõ dữ liệu chưa tải được và chỉ tư vấn dựa trên lời người dùng.'
+  }
+  return serializeForPrompt(items, total ?? items?.length ?? 0)
 }
 
 export function extractNegativeKeywords(query) {

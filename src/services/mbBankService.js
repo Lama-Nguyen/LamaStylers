@@ -29,77 +29,53 @@ export const generateMBQR = (amount, packageName, orderCode) => {
 const PENDING_REUSE_WINDOW_MS = 15 * 60 * 1000
 
 export const createPendingTransaction = async (userId, transactionData) => {
-  const { db } = await import('./firebase')
-  const { collection, query, where, orderBy, limit, getDocs, serverTimestamp } = await import('firebase/firestore')
-
+  const { supabase } = await import('./supabase')
   try {
-    const existingQuery = query(
-      collection(db, 'transactions'),
-      where('userId', '==', userId),
-      where('packageId', '==', transactionData.packageId),
-      where('status', '==', 'pending'),
-      orderBy('createdAt', 'desc'),
-      limit(1)
-    )
-    const existingSnap = await getDocs(existingQuery)
-    if (!existingSnap.empty) {
-      const existing    = existingSnap.docs[0].data()
-      const createdAtMs = existing.createdAt?.toMillis?.() ?? 0
-      const ageMs       = Date.now() - createdAtMs
+    const { data: existing } = await supabase.from('transactions')
+      .select('id, order_code, created_at')
+      .eq('user_id', userId)
+      .eq('package_id', transactionData.packageId)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (existing) {
+      const ageMs = Date.now() - new Date(existing.created_at).getTime()
       if (ageMs >= 0 && ageMs < PENDING_REUSE_WINDOW_MS) {
-        return { id: existingSnap.docs[0].id, orderCode: existing.orderCode }
+        return { id: existing.id, orderCode: existing.order_code }
       }
     }
   } catch (e) {
     console.warn('createPendingTransaction: không kiểm tra pending cũ, tạo mới:', e)
   }
-
-  // docId = orderCode → unique, onSnapshot/sepay tra cứu xác định 1 doc
   const orderCode = generateOrderCode()
-  const { doc, setDoc } = await import('firebase/firestore')
-  const txnRef = doc(db, 'transactions', orderCode)
-  await setDoc(txnRef, {
-    userId,
-    orderCode,
-    amount:        transactionData.amount,
-    packageId:     transactionData.packageId,
-    packageName:   transactionData.packageName,
-    status:        'pending',
-    paymentMethod: 'MB_Bank',
-    accountNumber: MB_BANK_CONFIG.accountNumber,
-    accountName:   MB_BANK_CONFIG.accountName,
-    createdAt:     serverTimestamp(),
-    userEmail:     transactionData.userEmail || '',
-    userName:      transactionData.userName  || '',
-  })
-  return { id: orderCode, orderCode }
+  // id là uuid tự sinh trong Postgres (không dùng orderCode làm id —
+  // orderCode là text 'LS-...', không phải uuid). Tra cứu bằng order_code.
+  const { data, error } = await supabase.from('transactions').insert({
+    user_id: userId,
+    order_code: orderCode,
+    amount: transactionData.amount,
+    package_id: transactionData.packageId,
+    package_name: transactionData.packageName,
+    status: 'pending',
+    payment_method: 'MB_Bank',
+    account_number: MB_BANK_CONFIG.accountNumber,
+    account_name: MB_BANK_CONFIG.accountName,
+    user_email: transactionData.userEmail || '',
+    user_name: transactionData.userName || '',
+  }).select().single()
+  if (error) throw error
+  return { id: data.id, orderCode }
 }
 
 export const cancelTransaction = async (orderCode) => {
   if (!orderCode) return
   try {
-    const { db } = await import('./firebase')
-    const { doc, getDoc, runTransaction, serverTimestamp,
-            collection, query, where, limit, getDocs } = await import('firebase/firestore')
-
-    // Ưu tiên docId = orderCode (schema mới); fallback query field (txn cũ)
-    let txnDocRef = doc(db, 'transactions', orderCode)
-    const direct = await getDoc(txnDocRef)
-    if (!direct.exists()) {
-      const q = query(collection(db, 'transactions'), where('orderCode', '==', orderCode), limit(1))
-      const snap = await getDocs(q)
-      if (snap.empty) return
-      txnDocRef = doc(db, 'transactions', snap.docs[0].id)
-    }
-
-    await runTransaction(db, async (tx) => {
-      const fresh = await tx.get(txnDocRef)
-      if (!fresh.exists() || fresh.data().status !== 'pending') return
-      tx.update(txnDocRef, {
-        status:      'cancelled',
-        cancelledAt: serverTimestamp(),
-      })
-    })
+    const { supabase } = await import('./supabase')
+    // Chỉ hủy khi còn pending (RLS + check ở client, server webhook không đổi completed).
+    const { data: txn } = await supabase.from('transactions').select('status').eq('order_code', orderCode).single()
+    if (!txn || txn.status !== 'pending') return
+    await supabase.from('transactions').update({ status: 'cancelled', cancelled_at: new Date().toISOString() }).eq('order_code', orderCode)
   } catch (e) {
     console.warn('[mbBankService] cancelTransaction lỗi:', e.message)
   }

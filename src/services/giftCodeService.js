@@ -6,6 +6,7 @@ export async function redeemGiftCode(code) {
 
 export function isPremiumExpired(expiry) {
   if (!expiry) return false
-  const ts = expiry?.toDate?.()
-  return ts instanceof Date && ts < new Date()
+  // Supabase trả ISO string.
+  const ts = expiry?.toDate?.() || (typeof expiry === 'string' || typeof expiry === 'number' ? new Date(expiry) : expiry)
+  return ts instanceof Date && !isNaN(ts) && ts < new Date()
 }

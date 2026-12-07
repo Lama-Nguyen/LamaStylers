@@ -1,102 +1,53 @@
-import { toVietnameseErrorMessage } from './errorMessages'
+// ============================================================
+// Lama Stylers — Gemini key BYOK, chỉ lưu localStorage
+// (THAY src/services/apiKeyService.js)
+//
+// Bảo mật: key CHỈ lưu localStorage trên máy user, KHÔNG sync lên server.
+// Mất máy thì nhập lại. Đây là lựa chọn đúng cho free tier:
+// không tốn DB, không lộ key.
+// ============================================================
+const STORAGE_KEYS = { GEMINI: 'lama_stylers_gemini_api_key' }
 
-const STORAGE_KEYS = {
-  GEMINI: 'lama_stylers_gemini_api_key',
-}
-
-export const setGeminiApiKey    = (key) => {
+export const setGeminiApiKey = (key) => {
   if (key) localStorage.setItem(STORAGE_KEYS.GEMINI, key)
-  else     localStorage.removeItem(STORAGE_KEYS.GEMINI)
+  else localStorage.removeItem(STORAGE_KEYS.GEMINI)
 }
-export const getGeminiApiKey    = () => localStorage.getItem(STORAGE_KEYS.GEMINI) || null
-export const clearApiKeys       = () => localStorage.removeItem(STORAGE_KEYS.GEMINI)
-export const hasValidApiKeys    = () => !!getGeminiApiKey()
+export const getGeminiApiKey = () => localStorage.getItem(STORAGE_KEYS.GEMINI) || null
+export const clearApiKeys = () => localStorage.removeItem(STORAGE_KEYS.GEMINI)
+export const hasValidApiKeys = () => !!getGeminiApiKey()
 
 export function isValidGeminiKeyFormat(key) {
   if (typeof key !== 'string') return false
   const trimmed = key.trim()
-  return trimmed.length >= 30 && trimmed.startsWith('AIza')
+  return trimmed.length >= 20 && trimmed.length <= 256 && /^[A-Za-z0-9_.~-]+$/.test(trimmed)
 }
 
-export async function saveGeminiKeyToFirestore(key, uid) {
-  if (!uid) return
-
+// Giữ tên hàm cũ để không phải sửa chỗ gọi, nhưng chỉ lưu local.
+export async function saveGeminiKey(key) {
   setGeminiApiKey(key || null)
-
-  try {
-    const { doc, updateDoc } = await import('firebase/firestore')
-    const { db }             = await import('./firebase')
-
-    await updateDoc(doc(db, 'users', uid), {
-
-      userGeminiKey: key || null,
-    })
-  } catch (e) {
-
-    console.warn('[apiKeyService] Không sync key lên Firestore:', e.message)
-    throw new Error('Lưu key thất bại. Vui lòng thử lại.')
-  }
+  return true
 }
-
-export async function loadGeminiKeyFromFirestore(uid) {
-  if (!uid) return null
-
-  try {
-    const { doc, getDoc } = await import('firebase/firestore')
-    const { db }          = await import('./firebase')
-
-    const snap = await getDoc(doc(db, 'users', uid))
-    if (!snap.exists()) return null
-
-    const key = snap.data()?.userGeminiKey || null
-    if (key) {
-      setGeminiApiKey(key)
-    }
-    return key
-  } catch (e) {
-    console.warn('[apiKeyService] Không đọc key từ Firestore:', e.message)
-
-    return getGeminiApiKey()
-  }
+export async function loadGeminiKey() {
+  return getGeminiApiKey()
 }
-
-export async function clearGeminiKeyFromFirestore(uid) {
+export async function clearGeminiKey() {
   clearApiKeys()
-  if (uid) {
-    try {
-      const { doc, updateDoc, deleteField } = await import('firebase/firestore')
-      const { db }                          = await import('./firebase')
-      await updateDoc(doc(db, 'users', uid), { userGeminiKey: deleteField() })
-    } catch (e) {
-      console.warn('[apiKeyService] Không xóa key khỏi Firestore:', e.message)
-    }
-  }
 }
 
 export const testApiKeys = async (geminiKey) => {
-  if (!geminiKey || !isValidGeminiKeyFormat(geminiKey)) {
-    return { valid: false, error: 'Key Gemini không đúng định dạng (phải bắt đầu bằng "AIza")' }
+  const key = typeof geminiKey === 'string' ? geminiKey.trim() : ''
+  if (!isValidGeminiKeyFormat(key)) {
+    return { valid: false, error: 'Key không hợp lệ: cần ít nhất 20 ký tự, không có khoảng trắng hay ký tự đặc biệt.' }
   }
-
   try {
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: 'Hi' }] }] }),
-      }
-    )
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=${encodeURIComponent(key)}`)
     if (!r.ok) {
       let errorMsg = 'Gemini API Key không hợp lệ'
-      try {
-        const e = await r.json()
-        errorMsg = e.error?.message || errorMsg
-      } catch (_) {}
+      try { const e = await r.json(); errorMsg = e.error?.message || errorMsg } catch { /* không đọc được body lỗi */ }
       return { valid: false, error: errorMsg }
     }
     return { valid: true, error: '' }
   } catch (e) {
-    return { valid: false, error: toVietnameseErrorMessage(e, 'Không thể kết nối để kiểm tra API Key.') }
+    return { valid: false, error: 'Không thể kết nối để kiểm tra API Key.' }
   }
 }

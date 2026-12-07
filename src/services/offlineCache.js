@@ -9,7 +9,7 @@ _db.version(1).stores({
   meta:     'key',
 })
 
-// Firestore Timestamp instance mất hết prototype (bao gồm .toMillis()) khi
+// Timestamp instance mất hết prototype (bao gồm .toMillis()) khi
 // đi qua structured clone của IndexedDB — bulkPut() chỉ giữ lại own
 // properties (seconds, nanoseconds), không giữ được class methods. Convert
 // sang number NGAY TRƯỚC KHI lưu, vì sau khi đã lưu thì không còn cách nào
