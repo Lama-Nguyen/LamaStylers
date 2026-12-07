@@ -14,8 +14,8 @@ const ICONS = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' 
 const COLORS = {
   success: { bg: 'rgba(16,185,129,0.12)',  border: '#10B981', text: '#10B981' },
   error:   { bg: 'rgba(244,63,94,0.12)',   border: '#F43F5E', text: '#F43F5E' },
-  info:    { bg: 'rgba(139,92,246,0.12)',  border: '#8B5CF6', text: '#A78BFA' },
-  warning: { bg: 'rgba(245,158,11,0.12)', border: '#F59E0B', text: '#F59E0B' },
+  info:    { bg: 'rgba(var(--accent-rgb),0.12)',  border: 'var(--accent)', text: 'var(--accent-light)' },
+  warning: { bg: 'rgba(var(--gold-rgb),0.12)', border: 'var(--gold)', text: 'var(--gold)' },
 }
 
 const Toast = ({ id, msg, type, duration, onRemove }) => {
@@ -82,7 +82,7 @@ const Toast = ({ id, msg, type, duration, onRemove }) => {
       }}
     >
       <span style={{ fontSize: 18, flexShrink: 0 }}>{ICONS[type]}</span>
-      <span style={{ fontSize: 14, color: '#F8F5FF', flex: 1, lineHeight: 1.4 }}>{msg}</span>
+      <span style={{ fontSize: 14, color: 'var(--text-primary)', flex: 1, lineHeight: 1.4 }}>{msg}</span>
       <span style={{ color: c.text, fontSize: 18, flexShrink: 0 }}>×</span>
     </div>
   )
