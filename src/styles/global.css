@@ -1,6 +1,4 @@
 /* src/styles/global.css */
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap');
-
 :root {
   /* ⚠️ FIX: dropdown <select>/<option> bị bôi TRẮNG chữ khó đọc trên mobile
      — nguyên nhân là trình duyệt (đặc biệt iOS Safari) LUÔN render các
@@ -13,47 +11,115 @@
      theo theme tối thay vì mặc định sáng. */
   color-scheme: dark;
 
-  --bg-primary: #0F0A1E;
-  --bg-card: #1A1230;
-  --bg-elevated: #241848;
+  --bg-primary: #120E20;
+  --bg-card: #1C1436; /* FIX repo-2026 A1: trước đây var(--bg-card) tự tham
+    chiếu chính nó → invalid, .card mất nền ở theme gốc. */
+  --bg-elevated: #2A1E4E;
   --accent: #8B5CF6;
   --accent-light: #A78BFA;
-  --accent-glow: rgba(139, 92, 246, 0.25);
+  --btn-primary: #7C3AED; /* FIX repo-2026 A1: trước đây var(--btn-primary)
+    tự tham chiếu → invalid, nút mất nền ở theme gốc. Chữ trắng >= 5.7:1
+    (WCAG AA). KHÔNG dùng #8B5CF6 làm nền chữ trắng (chỉ 4.23:1). */
+  --accent-glow: rgba(var(--accent-rgb),0.25);
+  --btn-primary-dark: #6D28D9; /* FIX repo-2026 A1: như trên. */
+  --accent-rgb: 139,92,246;
+  --gold-rgb: 217,164,65;
+  --surface-subtle: rgba(255,255,255,0.06); /* FIX repo-2026 A1: như trên. */
   --rose: #F43F5E;
-  --gold: #F59E0B;
+  --gold: #D9A441;
+  --gold-light: #F2C97A;
+  --gold-deep: #B45309;
   --green: #10B981;
-  --text-primary: #F8F5FF;
-  --text-secondary: #A598C7;
-  --text-muted: #6B5E8A;
-  --border: rgba(139, 92, 246, 0.2);
-  --border-hover: rgba(139, 92, 246, 0.5);
+  --text-primary: #FBF7F0;
+  --text-secondary: #C3B8D9;
+  --text-muted: #8A7FA8;
+  --border: rgba(var(--gold-rgb),0.22);
+  --border-violet: rgba(var(--accent-rgb),0.25);
+  --border-hover: rgba(var(--gold-rgb),0.55);
   --radius: 16px;
   --radius-sm: 10px;
   --shadow: 0 8px 32px rgba(0,0,0,0.4);
-  --shadow-accent: 0 4px 24px rgba(139,92,246,0.3);
+  --shadow-accent: 0 4px 24px rgba(var(--gold-rgb),0.25);
+  --shadow-violet: 0 4px 24px rgba(var(--accent-rgb),0.3);
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   🌞 THEME SÁNG — trắng + xanh dương #2563EB (mặc định, v3.1.45)
+   - Mặc định: data-theme="light" trên <html>. Bản gốc (tối, tím/vàng) là
+     data-theme="original" = chính các biến :root ở trên, không cần ghi đè.
+   - Đổi theme: hook useTheme() + nút ở SettingsPage / HomePage.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg-primary: #FFFFFF;
+  --bg-card: #F8FAFC;
+  --bg-elevated: #EFF6FF;
+  --accent: #2563EB;
+  --accent-light: #3B82F6;
+  --btn-primary: #2563EB;
+  --btn-primary-dark: #1D4ED8;
+  --accent-glow: rgba(37,99,235,0.12);
+  --accent-rgb: 37,99,235;
+  --gold: #2563EB;
+  --gold-light: #3B82F6;
+  --gold-deep: #1E40AF;
+  --gold-rgb: 37,99,235;
+  --surface-subtle: rgba(15,23,42,0.06);
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --border: rgba(37,99,235,0.16);
+  --border-violet: rgba(37,99,235,0.20);
+  --border-hover: rgba(37,99,235,0.55);
+  --shadow: 0 8px 32px rgba(15,23,42,0.08);
+  --shadow-accent: 0 4px 24px rgba(37,99,235,0.18);
+  --shadow-violet: 0 4px 24px rgba(37,99,235,0.20);
+}
+
+/* Bản sáng: aurora nền chuyển sang xanh nhạt, hero atelier sáng. */
+html[data-theme="light"] body::before {
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 10%, rgba(37,99,235,0.07) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 35% at 80% 80%, rgba(37,99,235,0.09) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 50% at 60% 30%, rgba(59,130,246,0.06) 0%, transparent 70%);
+}
+html[data-theme="light"] .atelier-hero {
+  background:
+    radial-gradient(rgba(37,99,235,0.07) 1px, transparent 1.6px),
+    radial-gradient(ellipse 120% 100% at 100% 0%, rgba(37,99,235,0.10) 0%, transparent 55%),
+    linear-gradient(160deg, #FFFFFF 0%, #EFF6FF 55%, #DBEAFE 100%);
+  background-size: 22px 22px, auto, auto;
+}
+html[data-theme="light"] .modal-overlay { background: rgba(15,23,42,0.45); }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 html { font-size: 16px; scroll-behavior: smooth; }
 
 body {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   background: var(--bg-primary);
   color: var(--text-primary);
   min-height: 100vh;
   overflow-x: hidden;
+  overscroll-behavior: contain; /* repo-2026 A7 (ui-ux-pro-max): tránh
+    pull-to-refresh vô tình trên mobile */
 }
 
 h1, h2, h3 { font-family: 'Playfair Display', serif; }
 
 a { color: inherit; text-decoration: none; }
 
-button { cursor: pointer; border: none; font-family: 'Inter', sans-serif; }
+button { cursor: pointer; border: none; font-family: 'Be Vietnam Pro', sans-serif; }
 
 input, textarea, select {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   outline: none;
+}
+
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent-light);
+  outline-offset: 3px;
 }
 
 /* Scrollbar */
@@ -72,17 +138,19 @@ input, textarea, select {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent), #7C3AED);
+  /* repo-2026 A2 (unslop): nền phẳng 1 màu, bỏ gradient tím/xanh + glow.
+     Chữ trắng trên #2563EB (light) / #7C3AED (original) đều >= 4.5:1. */
+  background: var(--btn-primary);
   color: white;
   border-radius: 50px;
   padding: 14px 28px;
   font-weight: 600;
   font-size: 15px;
-  transition: all 0.2s;
-  box-shadow: var(--shadow-accent);
+  transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+  box-shadow: var(--shadow);
   width: 100%;
 }
-.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn-primary:hover { opacity: 0.92; transform: translateY(-1px); }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
 .btn-secondary {
@@ -120,6 +188,7 @@ input, textarea, select {
   padding: 14px 16px;
   color: var(--text-primary);
   font-size: 15px;
+  min-height: 48px;
   width: 100%;
   transition: border-color 0.2s;
 }
@@ -191,14 +260,15 @@ input, textarea, select {
   gap: 3px;
   padding: 6px 2px;
   color: var(--text-muted);
-  font-size: 9.5px;
+  font-size: 11px; /* repo-2026 A5: trước 9.5px, dưới 11px tối thiểu mobile */
   font-weight: 500;
   white-space: nowrap;
   transition: color 0.2s;
   background: none;
   border: none;
 }
-.nav-item.active { color: var(--accent-light); }
+.nav-item.active { color: var(--gold-light); }
+.nav-item.active::after { content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--gold); }
 .nav-item svg { width: 20px; height: 20px; }
 
 /* FAB button */
@@ -207,16 +277,17 @@ input, textarea, select {
   bottom: calc(72px + env(safe-area-inset-bottom));
   right: 20px;
   width: 56px; height: 56px;
-  background: linear-gradient(135deg, var(--accent), #7C3AED);
+  /* repo-2026 A2: nền phẳng, bỏ gradient (xem .btn-primary). */
+  background: var(--btn-primary);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   color: white;
   font-size: 24px;
-  box-shadow: var(--shadow-accent);
+  box-shadow: var(--shadow);
   z-index: 99;
-  transition: all 0.2s;
+  transition: transform 0.2s;
 }
 .fab:hover { transform: scale(1.1); }
 
@@ -268,17 +339,17 @@ input, textarea, select {
 
 /* ── Job status pulse animation ─────────────────────────────────────────── */
 @keyframes pulse-ring {
-  0%   { box-shadow: 0 0 0 0 rgba(139,92,246,0.7); }
-  70%  { box-shadow: 0 0 0 8px rgba(139,92,246,0); }
-  100% { box-shadow: 0 0 0 0 rgba(139,92,246,0); }
+  0%   { box-shadow: 0 0 0 0 rgba(var(--accent-rgb),0.7); }
+  70%  { box-shadow: 0 0 0 8px rgba(var(--accent-rgb),0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb),0); }
 }
 
 /* ── Credits badge variants (OutfitsPage header) ─────────────────────────── */
 .badge-premium {
-  background: rgba(139,92,246,0.25);
-  border: 1px solid rgba(139,92,246,0.3);
+  background: rgba(var(--gold-rgb),0.18);
+  border: 1px solid rgba(var(--gold-rgb),0.4);
   padding: 4px 12px; border-radius: 50px;
-  font-size: 12px; font-weight: 600; color: #A78BFA;
+  font-size: 12px; font-weight: 600; color: var(--gold-light);
 }
 .badge-empty {
   background: rgba(244,63,94,0.15);
@@ -287,10 +358,10 @@ input, textarea, select {
   font-size: 12px; font-weight: 600; color: #F43F5E;
 }
 .badge-default {
-  background: rgba(255,255,255,0.06);
+  background: var(--surface-subtle);
   border: 1px solid transparent;
   padding: 4px 12px; border-radius: 50px;
-  font-size: 12px; font-weight: 600; color: #A598C7;
+  font-size: 12px; font-weight: 600; color: var(--text-muted);
 }
 
 
@@ -298,7 +369,9 @@ input, textarea, select {
    ✨ ANIMATIONS & VISUAL EFFECTS — Lama Stylers v2.2.3
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* ── 1. Aurora background ────────────────────────────────────────────────── */
+/* ── 1. Aurora background — TĨNH ───────────────────────────────────────────
+   repo-2026 A6: bỏ animation aurora-shift 12s lặp vô hạn; giữ wash màu tĩnh
+   rất nhạt làm nền brand (ngoại lệ có lý do, xem spec-repo-2026 §1A A2). */
 body::before {
   content: '';
   position: fixed;
@@ -306,15 +379,9 @@ body::before {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(ellipse 60% 40% at 20% 10%, rgba(139,92,246,0.12) 0%, transparent 70%),
-    radial-gradient(ellipse 50% 35% at 80% 80%, rgba(236,72,153,0.08) 0%, transparent 70%),
-    radial-gradient(ellipse 40% 50% at 60% 30%, rgba(99,102,241,0.07) 0%, transparent 70%);
-  animation: aurora-shift 12s ease-in-out infinite alternate;
-}
-@keyframes aurora-shift {
-  0%   { opacity: 0.7; transform: scale(1)   translateY(0px); }
-  50%  { opacity: 1;   transform: scale(1.05) translateY(-10px); }
-  100% { opacity: 0.8; transform: scale(0.98) translateY(5px); }
+    radial-gradient(ellipse 60% 40% at 20% 10%, rgba(var(--gold-rgb),0.10) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 35% at 80% 80%, rgba(var(--accent-rgb),0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 50% at 60% 30%, rgba(var(--accent-rgb),0.07) 0%, transparent 70%);
 }
 
 /* Đảm bảo content nằm trên aurora */
@@ -329,47 +396,30 @@ body::before {
   to   { opacity: 1; transform: translateY(0)    scale(1); }
 }
 
-/* ── 3. Card hover — glow + shine sweep ──────────────────────────────────── */
+/* ── 3. Card hover — lift nhẹ, bóng trung tính ─────────────────────────────
+   repo-2026 A2: bỏ shine sweep (::after) + bóng màu, chỉ giữ lift. */
 .card {
   position: relative;
   overflow: hidden;
-  transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1),
+  transition: transform 0.25s cubic-bezier(0.22,1,0.36,1),
               border-color 0.25s ease,
               box-shadow 0.25s ease;
-}
-.card::after {
-  content: '';
-  position: absolute;
-  top: 0; left: -100%;
-  width: 60%; height: 100%;
-  background: linear-gradient(105deg, transparent, rgba(255,255,255,0.04), transparent);
-  transition: left 0.5s ease;
-  pointer-events: none;
 }
 .card:hover {
   transform: translateY(-3px) scale(1.005);
   border-color: var(--border-hover);
-  box-shadow: 0 12px 40px rgba(139,92,246,0.2);
+  box-shadow: var(--shadow);
 }
-.card:hover::after { left: 150%; }
 
-/* ── 4. Button — press + glow pulse ─────────────────────────────────────── */
+/* ── 4. Button — press, không shine/glow ───────────────────────────────────
+   repo-2026 A2: bỏ ::before shine + bóng glow khi hover; giữ ripple (phản
+   hồi khi bấm) và press scale. */
 .btn-primary {
   position: relative;
   overflow: hidden;
-  transition: all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+  transition: transform 0.2s cubic-bezier(0.22,1,0.36,1), box-shadow 0.2s, opacity 0.2s;
 }
-.btn-primary::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.btn-primary:hover  { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(139,92,246,0.45); }
-.btn-primary:hover::before { opacity: 1; }
+.btn-primary:hover  { transform: translateY(-2px); box-shadow: var(--shadow); }
 .btn-primary:active { transform: translateY(1px) scale(0.97); box-shadow: none; }
 
 /* Ripple effect khi click */
@@ -385,24 +435,17 @@ body::before {
   to { transform: scale(4); opacity: 0; }
 }
 
-/* ── 5. FAB — breathe animation ──────────────────────────────────────────── */
-.fab {
-  animation: fab-breathe 3s ease-in-out infinite;
-}
-.fab:hover { animation: none; transform: scale(1.12) rotate(5deg); }
-@keyframes fab-breathe {
-  0%, 100% { box-shadow: 0 4px 24px rgba(139,92,246,0.35); }
-  50%       { box-shadow: 0 4px 36px rgba(139,92,246,0.6); }
-}
+/* ── 5. FAB — không còn thở (breathe) ──────────────────────────────────────
+   repo-2026 A6: bỏ animation lặp vô cớ; hover scale giữ nguyên ở trên. */
 
 /* ── 6. Spinner nâng cao ─────────────────────────────────────────────────── */
 .spinner {
   width: 36px; height: 36px;
-  border: 3px solid rgba(139,92,246,0.15);
+  border: 3px solid rgba(var(--accent-rgb),0.15);
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin-glow 0.8s linear infinite;
-  box-shadow: 0 0 12px rgba(139,92,246,0.3);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb),0.3);
 }
 @keyframes spin-glow {
   to { transform: rotate(360deg); }
@@ -439,7 +482,7 @@ img {
   background: linear-gradient(
     90deg,
     var(--bg-elevated) 25%,
-    rgba(139,92,246,0.08) 50%,
+    rgba(var(--accent-rgb),0.08) 50%,
     var(--bg-elevated) 75%
   );
   background-size: 200% 100%;
@@ -451,29 +494,16 @@ img {
   to   { background-position: -200% 0; }
 }
 
-/* ── 10. Glow pulse — dùng cho accent elements ───────────────────────────── */
-.glow-pulse {
-  animation: glow-pulse 2.5s ease-in-out infinite;
-}
-@keyframes glow-pulse {
-  0%, 100% { filter: drop-shadow(0 0 6px  rgba(139,92,246,0.4)); }
-  50%       { filter: drop-shadow(0 0 16px rgba(139,92,246,0.8)); }
-}
+/* ── 10. Glow pulse — ĐÃ BỎ (repo-2026 A6): class không còn dùng, hiệu ứng
+   lặp vô cớ. ─────────────────────────────────────────────────────────────── */
 
-/* ── 11. Float — dùng cho avatar/icon ───────────────────────────────────── */
-.float {
-  animation: float 4s ease-in-out infinite;
-}
-@keyframes float {
-  0%, 100% { transform: translateY(0px);  }
-  50%       { transform: translateY(-8px); }
-}
+/* ── 11. Float — ĐÃ BỎ (repo-2026 A6): class không còn dùng. ─────────────── */
 
 /* ── 12. Notification badge bounce ──────────────────────────────────────── */
-.badge-bounce {
-  animation: badge-bounce 0.5s cubic-bezier(0.36,0.07,0.19,0.97);
+.badge-pop {
+  animation: badge-pop 0.5s cubic-bezier(0.36,0.07,0.19,0.97);
 }
-@keyframes badge-bounce {
+@keyframes badge-pop {
   0%,100% { transform: scale(1); }
   30%     { transform: scale(1.4); }
   60%     { transform: scale(0.9); }
@@ -490,11 +520,11 @@ img {
 
 /* ── 14. Nav item tap feedback ───────────────────────────────────────────── */
 .nav-item {
-  transition: color 0.2s, transform 0.15s cubic-bezier(0.34,1.56,0.64,1);
+  transition: color 0.2s, transform 0.15s cubic-bezier(0.22,1,0.36,1);
 }
 .nav-item:active { transform: scale(0.88); }
 .nav-item.active {
-  animation: nav-pop 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  animation: nav-pop 0.3s cubic-bezier(0.22,1,0.36,1);
 }
 @keyframes nav-pop {
   0%  { transform: scale(1); }
@@ -535,3 +565,112 @@ img {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ✨ ATELIER — thiết kế lại 2026-11-29 (tím chính + vàng champagne phụ)
+   - Eyebrow: nhãn nhỏ chữ hoa, tracking rộng, màu vàng.
+   - Gold rule: đường kẻ vàng mảnh phân cách các mục.
+   - Atelier hero: nền gradient mận + viền vàng, dùng cho Home/Auth.
+   - Serif italic: tiêu đề trang trí kiểu tạp chí thời trang.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.eyebrow {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.22em;
+  text-transform: uppercase; color: var(--gold-light);
+}
+.gold-rule {
+  height: 1px; width: 48px;
+  background: linear-gradient(90deg, var(--gold), transparent);
+  border: none; margin: 12px 0;
+}
+.serif-accent { font-family: 'Playfair Display', serif; font-style: italic; font-weight: 600; }
+.atelier-hero {
+  background:
+    radial-gradient(ellipse 120% 100% at 100% 0%, rgba(var(--gold-rgb),0.16) 0%, transparent 55%),
+    linear-gradient(160deg, var(--bg-elevated) 0%, var(--bg-card) 55%, var(--bg-primary) 100%);
+  border: 1px solid rgba(var(--gold-rgb),0.35);
+  border-radius: 20px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+}
+.atelier-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.atelier-card:hover { transform: translateY(-2px); border-color: var(--border-hover); box-shadow: var(--shadow); }
+.chip-gold {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(var(--gold-rgb),0.14); color: var(--gold-light);
+  border: 1px solid rgba(var(--gold-rgb),0.35);
+  border-radius: 50px; padding: 4px 12px; font-size: 12px; font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ✨ DECOR — trang trí chung, không theo mùa (v3.1.41)
+   - Sparkle field: sao ✦ lấp lánh chậm trên toàn app (xem
+     src/components/decor/Sparkles.jsx). Lớp fixed, không bắt sự kiện.
+   - Ornament divider: dải phân cách ✦ giữa các mục lớn.
+   - Stagger fade: các thẻ hiện dần chỉ bằng opacity (không dùng
+     transform để không phá hover lift của .atelier-card).
+   - Atelier hero: thêm họa tiết chấm bi mờ kiểu vải atelier.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.sparkle-field {
+  position: fixed; inset: 0; z-index: 2;
+  pointer-events: none; overflow: hidden;
+}
+.sparkle {
+  /* repo-2026 A6: ✦ tĩnh (signature của app), bỏ nhấp nháy lặp 4s. */
+  position: absolute; line-height: 1; opacity: 0.3;
+  text-shadow: 0 0 8px currentColor;
+}
+
+.ornament-divider {
+  display: flex; align-items: center; gap: 12px;
+  margin: 4px 0 20px; color: var(--gold);
+}
+.ornament-divider::before,
+.ornament-divider::after {
+  content: ''; flex: 1; height: 1px;
+}
+.ornament-divider::before { background: linear-gradient(90deg, transparent, rgba(var(--gold-rgb),0.5)); }
+.ornament-divider::after  { background: linear-gradient(90deg, rgba(var(--gold-rgb),0.5), transparent); }
+.ornament-divider span { font-size: 13px; line-height: 1; }
+
+.stagger-fade > * { animation: stagger-fade 0.45s ease both; }
+.stagger-fade > *:nth-child(1) { animation-delay: 0.05s; }
+.stagger-fade > *:nth-child(2) { animation-delay: 0.1s; }
+.stagger-fade > *:nth-child(3) { animation-delay: 0.15s; }
+.stagger-fade > *:nth-child(4) { animation-delay: 0.2s; }
+.stagger-fade > *:nth-child(5) { animation-delay: 0.25s; }
+.stagger-fade > *:nth-child(6) { animation-delay: 0.3s; }
+.stagger-fade > *:nth-child(7) { animation-delay: 0.35s; }
+.stagger-fade > *:nth-child(8) { animation-delay: 0.4s; }
+@keyframes stagger-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.atelier-hero {
+  background:
+    radial-gradient(rgba(var(--gold-rgb),0.09) 1px, transparent 1.6px),
+    radial-gradient(ellipse 120% 100% at 100% 0%, rgba(var(--gold-rgb),0.16) 0%, transparent 55%),
+    linear-gradient(160deg, var(--bg-elevated) 0%, var(--bg-card) 55%, var(--bg-primary) 100%);
+  background-size: 22px 22px, auto, auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparkle-field { display: none; }
+}
+
+/* ── 18. animate.css + Hover.css (v3.1.44) ─────────────────────────────────
+   Import ở src/main.jsx (trước index.css để global.css thắng khi cần).
+   - animate.css: chỉ dùng entrance. Trên thẻ đã có hover lift
+     (.atelier-card, .card) chỉ dùng animate__fadeIn (opacity) — vì
+     animate.css giữ fill-mode both, hiệu ứng có transform (fadeInUp/Down)
+     sẽ chặn hover lift sau khi chạy xong. fadeInDown chỉ dùng cho tiêu đề
+     trang (không có hover transform). Panel chat dùng fadeInUp (không hover).
+   - Hover.css: chỉ dùng hvr-grow ở chỗ chưa có hover transform (tab dưới,
+     nút icon chat). KHÔNG dùng cho .btn-primary (đã có hover translateY +
+     shadow + ::before shine), .atelier-card/.card (đã có hover lift),
+     .fab (đã scale 1.1). Rule reduced-motion ở mục 17 đã đóng băng cả
+     transition của Hover.css. */
