@@ -1,0 +1,1 @@
+{"compilerOptions":{"esModuleInterop":true,"forceConsistentCasingInFileNames":true,"lib":["ES2020"],"module":"ESNext","moduleResolution":"bundler","noImplicitAny":true,"resolveJsonModule":true,"skipLibCheck":true,"strict":true,"strictNullChecks":true,"target":"ES2020","types":["node"]},"exclude":["node_modules","dist"],"include":["api"]}

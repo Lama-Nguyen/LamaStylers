@@ -1,39 +1,49 @@
 {
-  "name": "lama-stylers",
-  "version": "2.2.9",
-  "private": true,
-  "engines": {
-    "node": "20.x"
-  },
   "dependencies": {
-    "@netlify/functions": "^2.8.1",
-    "firebase-admin": "^12.1.0",
-    "firebase": "^10.12.0",
     "@google/generative-ai": "^0.11.0",
+    "@imgly/background-removal": "^1.7.0",
+    "@supabase/supabase-js": "^2.45.0",
+    "@upstash/vector": "^1.2.6",
+    "animate.css": "^4.1.1",
     "cloudinary": "^2.10.0",
-    "@sentry/node": "^7.0.0",
-    "adm-zip": "^0.5.10",
+    "dexie": "^4.0.0",
+    "hover.css": "^2.3.2",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
+    "react-easy-crop": "^5.5.7",
     "react-router-dom": "^6.26.0",
-    "dexie": "^4.0.0",
-    "@sentry/react": "^7.0.0",
     "recharts": "^2.12.0"
   },
   "devDependencies": {
-    "vite": "^5.0.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^9.0.0",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^20.0.0",
     "@vitejs/plugin-react": "^4.3.0",
-    "vitest": "^2.1.0",
-    "@firebase/rules-unit-testing": "^3.0.4"
+    "eslint": "^9.0.0",
+    "globals": "^17.14.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^5.0.0",
+    "vitest": "^2.1.0"
   },
+  "engines": {
+    "node": "26.x"
+  },
+  "name": "lama-stylers",
+  "private": true,
   "scripts": {
-    "dev": "vite",
-    "dev:full": "npx --yes netlify-cli@17 dev",
     "build": "vite build",
+    "dev": "vite",
+    "dev:api": "npx --yes vercel@latest dev",
+    "lint": "eslint api src tests",
     "preview": "vite preview",
-    "functions:dev": "npx --yes netlify-cli@17 functions:serve",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:integration": "vitest run tests/integration",
     "test:unit": "vitest run tests/unit",
-    "test:integration": "npx --yes firebase-tools@13 emulators:exec --only firestore \"vitest run tests/integration\"",
-    "test": "npm run test:unit && npm run test:integration"
-  }
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "version": "3.1.45",
+  "type": "module"
 }
