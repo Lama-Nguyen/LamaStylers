@@ -13,7 +13,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 26
 
       # Repo chưa có package-lock.json nên dùng npm install (không dùng npm ci).
       # Nếu sau này commit package-lock.json, đổi thành `npm ci` và bật cache: npm.
