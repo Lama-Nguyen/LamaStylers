@@ -7,12 +7,12 @@ import { toVietnameseErrorMessage } from '../../services/errorMessages'
 const s = {
   wrap: {
     marginTop: 16,
-    borderTop: '1px solid rgba(139,92,246,0.15)',
+    borderTop: '1px solid rgba(var(--accent-rgb),0.15)',
     paddingTop: 16,
   },
   label: {
     fontSize: 12,
-    color: '#6B5E8A',
+    color: 'var(--text-muted)',
     marginBottom: 8,
     display: 'block',
     fontWeight: 500,
@@ -24,11 +24,11 @@ const s = {
   },
   input: {
     flex: 1,
-    background: 'rgba(255,255,255,0.04)',
-    border: '1px solid rgba(139,92,246,0.25)',
+    background: 'var(--surface-subtle)',
+    border: '1px solid rgba(var(--accent-rgb),0.25)',
     borderRadius: 10,
     padding: '10px 14px',
-    color: '#F8F5FF',
+    color: 'var(--text-primary)',
     fontSize: 14,
     fontFamily: 'inherit',
     outline: 'none',
@@ -36,10 +36,10 @@ const s = {
     letterSpacing: '0.04em',
   },
   inputFocus: {
-    borderColor: '#8B5CF6',
+    borderColor: 'var(--accent)',
   },
   btn: {
-    background: 'linear-gradient(135deg,#8B5CF6,#7C3AED)',
+    background: 'linear-gradient(135deg,var(--btn-primary),var(--btn-primary-dark))',
     border: 'none',
     borderRadius: 10,
     padding: '10px 18px',
@@ -69,7 +69,7 @@ const s = {
   },
   successIcon: { fontSize: 22 },
   successTitle: { fontSize: 13, fontWeight: 700, color: '#10B981' },
-  successSub:   { fontSize: 12, color: '#A598C7', marginTop: 2 },
+  successSub:   { fontSize: 12, color: 'var(--text-muted)', marginTop: 2 },
   error: {
     marginTop: 8,
     fontSize: 12,
@@ -80,7 +80,7 @@ const s = {
 
 const ERROR_MESSAGES = {
   'not-found':         'Code không tồn tại hoặc đã hết hiệu lực.',
-  'already-exists':    'Code này đã được kích hoạt trên tài khoản của bạn.',
+  'already-exists':    'Code này đã được kích hoạt trước đó. Không cấp credit lần hai; hãy kiểm tra số dư credit hiện tại.',
   'invalid-argument':  'Vui lòng nhập gift code hợp lệ.',
   'unauthenticated':   'Cần đăng nhập để sử dụng tính năng này.',
   'unavailable':       'Không thể kết nối. Kiểm tra internet và thử lại.',
@@ -102,12 +102,23 @@ export default function GiftCodeInput({ onSuccess }) {
     setResult(null)
     try {
       const res = await redeemGiftCode(code)
-      setResult(res)
       setCode('')
       trackUpgradePremium()
-      showToast.success(`🎉 Đã kích hoạt ${res.label}!`, 4000)
-      onSuccess?.()
+      let profile = null
+      try {
+        profile = await onSuccess?.(res)
+      } catch (refreshError) {
+        console.warn('Gift code đã redeem nhưng chưa refresh được profile:', refreshError)
+      }
+      const profileSyncPending = !profile || profile.isPremium !== true
+      setResult({ ...res, profileSyncPending })
+      if (profileSyncPending) {
+        showToast.warning?.('Mã đã được nhận; trạng thái tài khoản chưa đồng bộ. Không nhập lại mã.', 5000)
+      } else {
+        showToast.success(`🎉 Đã kích hoạt ${res.label}!`, 4000)
+      }
     } catch (e) {
+      if (e.code === 'already-exists') await onSuccess?.()
       // ERROR_MESSAGES[e.code] xử lý các case nghiệp vụ cụ thể của gift code
       // (not-found, already-exists...). Trước đây fallback thẳng e.message
       // nếu code không khớp — không nhất quán với AddClothingModal.jsx/
@@ -172,10 +183,17 @@ export default function GiftCodeInput({ onSuccess }) {
           <div>
             <div style={s.successTitle}>{result.label} đã được kích hoạt!</div>
             <div style={s.successSub}>
+              {result.creditsAdded != null && `+${result.creditsAdded} credit đã được cộng · `}
+              {result.creditsTotal != null && `Số dư: ${Number(result.creditsTotal).toLocaleString('vi-VN')} · `}
               {result.type === 'lifetime'
                 ? 'Hưởng Premium không giới hạn thời gian'
                 : `Có hiệu lực trong ${result.days} ngày tới`}
             </div>
+            {result.profileSyncPending && (
+              <div style={{ color: '#FBBF24', fontSize: 12, marginTop: 6 }}>
+                ⚠️ Server đã nhận gift code nhưng ứng dụng chưa xác nhận Premium từ hồ sơ. Không nhập lại mã; hãy tải lại trang hoặc đăng xuất/đăng nhập rồi kiểm tra lại.
+              </div>
+            )}
           </div>
         </div>
       )}

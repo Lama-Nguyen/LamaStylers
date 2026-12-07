@@ -22,7 +22,7 @@ export const SupportAdBlock = () => {
   return (
     <div style={styles.container}>
       {}
-      <p style={{ fontWeight: 600, fontSize: 14, color: '#A78BFA', marginBottom: 14, textAlign: 'center' }}>
+      <p style={{ fontWeight: 600, fontSize: 14, color: 'var(--accent-light)', marginBottom: 14, textAlign: 'center' }}>
         ☕ Ủng hộ tác giả
       </p>
       <div style={styles.qrWrapper}>
@@ -53,12 +53,12 @@ export const SupportAdBlock = () => {
 
 const styles = {
   container: {
-    background: '#1A1230',
+    background: 'var(--bg-primary)',
     padding: '24px 20px',
     borderRadius: 16,
     maxWidth: 480,
     margin: '24px auto 0',
-    border: '1px solid rgba(139,92,246,0.15)'
+    border: '1px solid rgba(var(--accent-rgb),0.15)'
   },
   qrWrapper: {
     display: 'flex',
@@ -76,7 +76,7 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    background: '#0F0A1E',
+    background: 'var(--bg-primary)',
     padding: '12px 16px',
     borderRadius: 12,
     marginBottom: 14
@@ -87,21 +87,21 @@ const styles = {
     gap: 2
   },
   accountNumber: {
-    color: '#F8F5FF',
+    color: 'var(--text-primary)',
     fontSize: 16,
     fontWeight: 700,
     letterSpacing: 0.5
   },
   bankName: {
-    color: '#A598C7',
+    color: 'var(--text-muted)',
     fontSize: 12
   },
   copyBtn: {
     padding: '8px 14px',
-    background: 'rgba(139,92,246,0.15)',
-    border: '1px solid rgba(139,92,246,0.3)',
+    background: 'rgba(var(--accent-rgb),0.15)',
+    border: '1px solid rgba(var(--accent-rgb),0.3)',
     borderRadius: 10,
-    color: '#A78BFA',
+    color: 'var(--accent-light)',
     fontWeight: 600,
     fontSize: 13,
     cursor: 'pointer',
@@ -109,7 +109,7 @@ const styles = {
   },
   message: {
     textAlign: 'center',
-    color: '#A598C7',
+    color: 'var(--text-muted)',
     fontSize: 13,
     lineHeight: 1.7,
     margin: 0
