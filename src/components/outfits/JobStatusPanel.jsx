@@ -27,18 +27,9 @@ function useElapsed(active) {
   return s
 }
 
-export default function JobStatusPanel({ visible, status, message, onCancel }) {
+export default function JobStatusPanel({ visible, status, message, progress = 0, onCancel }) {
   const elapsed    = useElapsed(visible)
   const activeStep = STEPS.find(s => s.id === status)
-
-  // canCancel: cho phép huỷ ở cả 'validating' LẪN 'processing'. Trước đây chỉ
-  // cho phép huỷ khi status === 'validating' — nhưng OutfitsPage bắn 2 sự kiện
-  // onProgress('validating') rồi onProgress('processing') liên tiếp NGAY LẬP
-  // TỨC (cùng 1 tick, trước khi request mạng bắt đầu chạy 9s), nên trạng thái
-  // 'validating' gần như không kịp render ra màn hình — nút Huỷ tồn tại chưa
-  // tới 1 frame, không ai bấm kịp trong thực tế. 'processing' mới là lúc user
-  // thực sự đang chờ (tới ~9s) và cần nút huỷ.
-  const canCancel  = status === 'validating' || status === 'processing'
 
   if (!visible) return null
 
@@ -50,12 +41,17 @@ export default function JobStatusPanel({ visible, status, message, onCancel }) {
         <span style={s.dot} aria-hidden="true" />
         <span style={s.title}>{activeStep?.emoji ?? '⏳'} {activeStep?.label ?? 'Đang xử lý...'}</span>
         <span style={s.elapsed}>{elapsed}s</span>
-        {onCancel && canCancel && (
-          <button onClick={onCancel} style={s.cancelBtn} aria-label="Huỷ tạo outfit">
-            Huỷ
+        {onCancel && (
+          <button type="button" onClick={onCancel} style={s.cancelBtn} aria-label="Hủy tạo outfit">
+            ✕ Hủy
           </button>
         )}
       </div>
+
+      <div role="progressbar" aria-label="Tiến độ tạo outfit" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Number(progress) || 0))} style={s.progressTrack}>
+        <div style={{ ...s.progressFill, width: `${Math.max(0, Math.min(100, Number(progress) || 0))}%` }} />
+      </div>
+      <p style={s.progressText}>{Math.max(0, Math.min(100, Number(progress) || 0))}%</p>
 
       {}
       <ol style={s.track} aria-label="Các bước xử lý">
@@ -67,7 +63,7 @@ export default function JobStatusPanel({ visible, status, message, onCancel }) {
             <li key={step.id} style={s.row} aria-current={isActive ? 'step' : undefined}>
               {}
               {i > 0 && (
-                <div style={{ ...s.line, background: isDone || isActive ? '#8B5CF6' : 'rgba(255,255,255,0.07)' }} />
+                <div style={{ ...s.line, background: isDone || isActive ? 'var(--accent)' : 'var(--surface-subtle)' }} />
               )}
               {}
               <div style={{ ...s.circle, ...(isDone ? s.cDone : isActive ? s.cActive : s.cPending) }}>
@@ -76,7 +72,7 @@ export default function JobStatusPanel({ visible, status, message, onCancel }) {
               {}
               <span style={{
                 ...s.label,
-                color:      isActive ? '#E9D5FF' : isDone ? '#A78BFA' : '#4B3E6A',
+                color:      isActive ? 'var(--accent-light)' : isDone ? 'var(--accent-light)' : 'var(--bg-elevated)',
                 fontWeight: isActive ? 600 : 400,
               }}>
                 {step.label}
@@ -104,32 +100,31 @@ const s = {
   header: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 },
   dot: {
     width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
-    background: '#8B5CF6', animation: 'pulse-ring 1.4s ease-out infinite',
+    background: 'var(--accent)', animation: 'pulse-ring 1.4s ease-out infinite',
   },
-  title:   { flex: 1, fontSize: 14, fontWeight: 700, color: '#E9D5FF' },
-  elapsed: { fontSize: 12, color: '#6B5E8A', fontVariantNumeric: 'tabular-nums' },
-  cancelBtn: {
-    padding: '4px 12px', borderRadius: 50, fontSize: 12, fontWeight: 600,
-    background: 'rgba(244,63,94,0.1)', border: '1px solid rgba(244,63,94,0.3)',
-    color: '#F43F5E', cursor: 'pointer', flexShrink: 0,
-  },
+  title:   { flex: 1, fontSize: 14, fontWeight: 700, color: 'var(--accent-light)' },
+  elapsed: { fontSize: 12, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' },
+  cancelBtn: { background: 'transparent', border: '1px solid rgba(244,63,94,0.5)', borderRadius: 999, color: '#F87171', fontSize: 12, fontWeight: 700, padding: '4px 10px', cursor: 'pointer', flexShrink: 0 },
+  progressTrack: { height: 5, width: '100%', overflow: 'hidden', borderRadius: 99, background: 'var(--surface-subtle)' },
+  progressFill: { height: '100%', borderRadius: 99, background: 'var(--accent-light)', transition: 'width 350ms ease' },
+  progressText: { textAlign: 'right', color: 'var(--text-muted)', fontSize: 11, margin: '4px 0 0' },
 
   track: { listStyle: 'none', padding: 0, margin: '0 0 10px', display: 'flex', flexDirection: 'column', gap: 0 },
   row:   { display: 'flex', alignItems: 'center', gap: 10, position: 'relative', minHeight: 36 },
   line:  { position: 'absolute', left: 13, top: -18, width: 2, height: 18, borderRadius: 1 },
 
   circle:   { width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, flexShrink: 0 },
-  cDone:    { background: 'rgba(139,92,246,0.2)', border: '1.5px solid #8B5CF6', color: '#A78BFA' },
-  cActive:  { background: 'rgba(139,92,246,0.3)', border: '2px solid #A78BFA', color: '#E9D5FF', boxShadow: '0 0 0 3px rgba(139,92,246,0.18)' },
-  cPending: { background: 'rgba(255,255,255,0.03)', border: '1.5px solid rgba(255,255,255,0.08)', color: '#3A3060' },
+  cDone:    { background: 'rgba(var(--accent-rgb),0.2)', border: '1.5px solid var(--accent)', color: 'var(--accent-light)' },
+  cActive:  { background: 'rgba(var(--accent-rgb),0.3)', border: '2px solid var(--accent-light)', color: 'var(--accent-light)', boxShadow: '0 0 0 3px rgba(var(--accent-rgb),0.18)' },
+  cPending: { background: 'var(--surface-subtle)', border: '1.5px solid var(--surface-subtle)', color: 'var(--bg-elevated)' },
 
   label: { flex: 1, fontSize: 13, lineHeight: 1.3 },
   spin: {
     width: 14, height: 14, flexShrink: 0,
-    border: '2px solid rgba(167,139,250,0.25)', borderTopColor: '#A78BFA',
+    border: '2px solid rgba(167,139,250,0.25)', borderTopColor: 'var(--accent-light)',
     borderRadius: '50%', animation: 'spin 0.7s linear infinite',
   },
 
-  msg:  { fontSize: 12, color: '#A598C7', margin: '4px 0 0', lineHeight: 1.5, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 10 },
-  hint: { fontSize: 11.5, color: '#6B5E8A', margin: '6px 0 0', fontStyle: 'italic', lineHeight: 1.5 },
+  msg:  { fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0', lineHeight: 1.5, borderTop: '1px solid var(--surface-subtle)', paddingTop: 10 },
+  hint: { fontSize: 11.5, color: 'var(--text-muted)', margin: '6px 0 0', fontStyle: 'italic', lineHeight: 1.5 },
 }

@@ -16,15 +16,15 @@ const s = {
   },
   sheet: {
     width: '100%', maxWidth: 520, maxHeight: '88vh', overflowY: 'auto',
-    background: '#1A1625', borderRadius: '20px 20px 0 0', padding: '20px 18px 28px',
+    background: 'var(--bg-primary)', borderRadius: '20px 20px 0 0', padding: '20px 18px 28px',
   },
-  handle: { width: 40, height: 4, borderRadius: 2, background: '#3A3350', margin: '0 auto 16px' },
-  title: { fontSize: 17, fontWeight: 700, color: '#F8F5FF', margin: '0 0 4px' },
-  sub: { fontSize: 13, color: '#8B7FA8', margin: '0 0 18px' },
+  handle: { width: 40, height: 4, borderRadius: 2, background: 'var(--border)', margin: '0 auto 16px' },
+  title: { fontSize: 17, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 4px' },
+  sub: { fontSize: 13, color: 'var(--text-muted)', margin: '0 0 18px' },
   itemGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 10, marginBottom: 20 },
   itemCard: {
     position: 'relative', borderRadius: 12, overflow: 'hidden', aspectRatio: '1',
-    border: '2px solid transparent', cursor: 'pointer', background: '#241E36',
+    border: '2px solid transparent', cursor: 'pointer', background: 'var(--bg-elevated)',
   },
   itemImg: { width: '100%', height: '100%', objectFit: 'cover' },
   lockBadge: {
@@ -32,28 +32,28 @@ const s = {
     background: 'rgba(10,8,20,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center',
     fontSize: 12,
   },
-  sectionLabel: { fontSize: 12.5, fontWeight: 600, color: '#A598C7', margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: 0.4 },
+  sectionLabel: { fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)', margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: 0.4 },
   chipRow: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   chip: (active) => ({
     display: 'flex', alignItems: 'center', gap: 6, padding: '8px 13px', borderRadius: 20,
-    fontSize: 13, cursor: 'pointer', border: `1px solid ${active ? '#8B5CF6' : '#3A3350'}`,
-    background: active ? 'rgba(139,92,246,0.18)' : 'transparent', color: active ? '#C9B8F5' : '#B8AED0',
+    fontSize: 13, cursor: 'pointer', border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+    background: active ? 'rgba(var(--accent-rgb),0.18)' : 'transparent', color: active ? 'var(--accent-light)' : 'var(--text-secondary)',
   }),
   input: {
-    width: '100%', background: '#241E36', border: '1px solid #3A3350', borderRadius: 10,
-    padding: '10px 12px', color: '#F8F5FF', fontSize: 13.5, marginBottom: 20, boxSizing: 'border-box',
+    width: '100%', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 10,
+    padding: '10px 12px', color: 'var(--text-primary)', fontSize: 13.5, marginBottom: 20, boxSizing: 'border-box',
   },
   applyBtn: {
     width: '100%', padding: '13px', borderRadius: 12, border: 'none', fontSize: 15, fontWeight: 700,
-    background: 'linear-gradient(135deg,#8B5CF6,#6D28D9)', color: '#fff', cursor: 'pointer',
+    background: 'linear-gradient(135deg,var(--btn-primary),var(--btn-primary-dark))', color: '#fff', cursor: 'pointer',
   },
   applyBtnDisabled: { opacity: 0.5, cursor: 'not-allowed' },
-  closeBtn: { position: 'absolute', top: 16, right: 16, background: 'none', border: 'none', color: '#8B7FA8', fontSize: 20, cursor: 'pointer' },
-  versionStrip: { display: 'flex', gap: 8, overflowX: 'auto', marginTop: 22, paddingTop: 16, borderTop: '1px dashed #3A3350' },
+  closeBtn: { position: 'absolute', top: 16, right: 16, background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 20, cursor: 'pointer' },
+  versionStrip: { display: 'flex', gap: 8, overflowX: 'auto', marginTop: 22, paddingTop: 16, borderTop: '1px dashed var(--border)' },
   versionChip: (active) => ({
     flex: '0 0 auto', padding: '7px 12px', borderRadius: 10, fontSize: 12, cursor: 'pointer',
-    border: `1px solid ${active ? '#8B5CF6' : '#3A3350'}`, color: active ? '#C9B8F5' : '#8B7FA8',
-    background: active ? 'rgba(139,92,246,0.12)' : 'transparent',
+    border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`, color: active ? 'var(--accent-light)' : 'var(--text-muted)',
+    background: active ? 'rgba(var(--accent-rgb),0.12)' : 'transparent',
   }),
   errorBox: { background: 'rgba(244,63,94,0.1)', border: '1px solid rgba(244,63,94,0.3)', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#F87171', marginBottom: 16 },
 }
@@ -89,7 +89,8 @@ export default function OutfitEditor({ outfit, allItems, onClose, onSaved }) {
   const toggleLock = (itemId) => {
     setLockedIds(prev => {
       const next = new Set(prev)
-      next.has(itemId) ? next.delete(itemId) : next.add(itemId)
+      if (next.has(itemId)) next.delete(itemId)
+      else next.add(itemId)
       return next
     })
   }
@@ -134,7 +135,7 @@ export default function OutfitEditor({ outfit, allItems, onClose, onSaved }) {
             return (
               <div
                 key={item.id}
-                style={{ ...s.itemCard, borderColor: locked ? '#8B5CF6' : 'transparent' }}
+                style={{ ...s.itemCard, borderColor: locked ? 'var(--accent)' : 'transparent' }}
                 onClick={() => toggleLock(item.id)}
               >
                 {item.imageUrl && <img src={item.imageUrl} alt={item.type} style={s.itemImg} />}
@@ -171,7 +172,7 @@ export default function OutfitEditor({ outfit, allItems, onClose, onSaved }) {
 
         {(versions.length > 1 || loadingVersions) && (
           <div style={s.versionStrip}>
-            {loadingVersions && <span style={{ fontSize: 12, color: '#8B7FA8' }}>Đang tải phiên bản...</span>}
+            {loadingVersions && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Đang tải phiên bản...</span>}
             {versions.map(v => (
               <div key={v.id} style={s.versionChip(v.id === outfit.id)}>
                 V{v.versionNumber || 1}{v.id === outfit.id ? ' (đang xem)' : ''}

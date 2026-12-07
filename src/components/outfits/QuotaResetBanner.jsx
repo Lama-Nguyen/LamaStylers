@@ -64,12 +64,14 @@ export default function QuotaResetBanner({ onWatchAd, onUpgrade }) {
         <button onClick={onWatchAd} style={s.adBtn} aria-label="Xem quảng cáo để nhận thêm 2 lượt">
           🎬 Xem quảng cáo +2 lượt
         </button>
-        <button onClick={onUpgrade} style={s.premiumBtn} aria-label="Nâng cấp Premium để nhận thêm lượt mỗi ngày">
-          ⭐ Nâng cấp Premium
-        </button>
+        {onUpgrade && (
+          <button onClick={onUpgrade} style={s.premiumBtn} aria-label="Nâng cấp Premium để nhận thêm lượt mỗi ngày">
+            ⭐ Nâng cấp Premium
+          </button>
+        )}
       </div>
 
-      <p style={s.hint}>Premium: 10 lượt/ngày + không quảng cáo</p>
+      {onUpgrade && <p style={s.hint}>Premium: 10 lượt/ngày + không quảng cáo</p>}
     </div>
   )
 }
@@ -87,14 +89,14 @@ const s = {
   },
   icon: { fontSize: 24, flexShrink: 0, lineHeight: 1 },
   title: { fontWeight: 700, fontSize: 14, color: '#F43F5E', margin: 0 },
-  sub:   { fontSize: 12, color: '#A598C7', margin: '3px 0 0' },
+  sub:   { fontSize: 12, color: 'var(--text-muted)', margin: '3px 0 0' },
 
   countdownBox: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    background: 'rgba(255,255,255,0.04)', borderRadius: 10,
+    background: 'var(--surface-subtle)', borderRadius: 10,
     padding: '10px 14px', marginBottom: 12,
   },
-  countdownLabel: { fontSize: 12, color: '#A598C7' },
+  countdownLabel: { fontSize: 12, color: 'var(--text-muted)' },
   countdownValue: {
     fontSize: 20, fontWeight: 800, color: '#F43F5E',
     fontVariantNumeric: 'tabular-nums', letterSpacing: 2,
@@ -104,14 +106,14 @@ const s = {
   adBtn: {
     padding: '11px 16px', borderRadius: 50, cursor: 'pointer',
     fontSize: 13, fontWeight: 700,
-    background: 'rgba(245,158,11,0.15)', color: '#F59E0B',
-    border: '1px solid rgba(245,158,11,0.3)',
+    background: 'rgba(var(--gold-rgb),0.15)', color: 'var(--gold)',
+    border: '1px solid rgba(var(--gold-rgb),0.3)',
   },
   premiumBtn: {
     padding: '11px 16px', borderRadius: 50, border: 'none', cursor: 'pointer',
     fontSize: 13, fontWeight: 700,
-    background: 'linear-gradient(135deg, #7C3AED, #A855F7)',
+    background: 'linear-gradient(135deg, var(--btn-primary), var(--accent-light))',
     color: '#fff', boxShadow: '0 4px 14px rgba(124,58,237,0.4)',
   },
-  hint: { fontSize: 11, color: '#6B5E8A', textAlign: 'center', margin: 0 },
+  hint: { fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', margin: 0 },
 }
