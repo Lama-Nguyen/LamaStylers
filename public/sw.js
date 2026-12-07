@@ -1,9 +1,9 @@
 /* Lama Stylers — service worker tối giản.
  * Mục đích: đủ điều kiện cài PWA + hiện trang khung khi mất mạng.
- * KHÔNG cache /api/*, Firebase, Cloudinary hay request không phải điều hướng,
+ * KHÔNG cache /api/*, Supabase, Cloudinary hay request không phải điều hướng,
  * để không bao giờ trả dữ liệu cũ cho API/ảnh. */
 const CACHE = 'lama-shell-v1'
-const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png']
+const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-110.webp']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
