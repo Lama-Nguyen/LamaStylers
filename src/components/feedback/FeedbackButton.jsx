@@ -1,6 +1,4 @@
 import { useState, useRef } from 'react'
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
-import { db } from '../../services/firebase'
 import { useAuth } from '../../hooks/useAuth.jsx'
 import { callApi } from '../../services/callApi'
 import { trackFeedbackSent } from '../../services/analyticsService'
@@ -45,57 +43,25 @@ export default function FeedbackButton() {
     setSending(true)
     setError('')
 
-    const feedbackData = {
-      type,
-      content: content.trim(),
-      email: email.trim() || null,
-      userId: user?.uid || null,
-      userEmail: user?.email || null,
-      createdAt: serverTimestamp(),
-      platform: 'web',
-      userAgent: navigator.userAgent,
-      url: window.location.pathname,
-    }
-
     try {
-      let persisted = false
-      let notified = false
+      const result = await callApi('sendFeedback', {
+        type,
+        content: content.trim(),
+        email: email.trim() || user?.email || 'Ẩn danh',
+        userId: user?.uid || 'anonymous',
+        platform: 'web',
+        userAgent: navigator.userAgent,
+        url: window.location.pathname,
+      }, { retry: false })
 
-      // Ghi Firestore chỉ khi đã đăng nhập (rules yêu cầu userId == auth.uid)
-      if (user?.uid) {
-        await addDoc(collection(db, 'feedbacks'), feedbackData)
-        persisted = true
-      }
-
-      try {
-        // Phải đọc field `telegram` thật trong response — sendFeedback.js CHỦ Ý
-        // luôn trả HTTP 200 dù gửi Telegram thất bại/chưa cấu hình (để không vỡ
-        // UI), nên "await không throw" KHÔNG đồng nghĩa với "đã gửi thành công".
-        // Trước đây code chỉ set notified=true khi không có exception — khiến
-        // user CHƯA đăng nhập (không ghi được Firestore, xem điều kiện persisted
-        // ở trên) bị mất trắng feedback trong im lặng mỗi khi TELEGRAM_BOT_TOKEN
-        // chưa cấu hình, mà UI vẫn báo "Đã gửi thành công".
-        const tgResult = await callApi('sendFeedback', {
-          type,
-          content: content.trim(),
-          email: email.trim() || user?.email || 'Ẩn danh',
-          userId: user?.uid || 'anonymous',
-          url: window.location.pathname,
-        })
-        notified = tgResult?.telegram === true
-      } catch (telegramErr) {
-        console.warn('Gửi Telegram thất bại:', telegramErr.message)
-      }
-
-      // Chỉ báo thành công nếu ít nhất 1 kênh thành công
-      // (login: Firestore; anonymous: bắt buộc Telegram)
-      if (persisted || notified) {
+      // Server đã xác nhận lưu DB hoặc Telegram gửi thành công.
+      if (result?.success === true && (result.persisted === true || result.telegram === true)) {
         setSent(true)
         setContent('')
         trackFeedbackSent()
         setTimeout(handleClose, 2500)
       } else {
-        setError('Không thể gửi feedback lúc này. Vui lòng thử lại.')
+        setError('Máy chủ chưa xác nhận lưu feedback. Vui lòng thử lại.')
       }
     } catch (err) {
       console.error('Lưu feedback thất bại:', err)
@@ -132,8 +98,8 @@ export default function FeedbackButton() {
               {sent ? (
                 <div style={{ textAlign: 'center', padding: '24px 0' }}>
                   <div style={{ fontSize: 36, marginBottom: 12 }}>🎉</div>
-                  <p style={{ color: '#F8F5FF', fontWeight: 600, margin: 0 }}>Đã gửi feedback!</p>
-                  <p style={{ color: '#A598C7', fontSize: 13, marginTop: 4 }}>Cảm ơn bạn đã góp ý cho Lama Stylers</p>
+                  <p style={{ color: 'var(--text-primary)', fontWeight: 600, margin: 0 }}>Đã gửi feedback!</p>
+                  <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 4 }}>Cảm ơn bạn đã góp ý cho Lama Stylers</p>
                 </div>
               ) : (
                 <>
@@ -172,14 +138,14 @@ export default function FeedbackButton() {
                       maxLength={1000}
                       style={s.textarea}
                     />
-                    <div style={{ textAlign: 'right', fontSize: 11, color: '#6B7280', marginTop: 4 }}>
+                    <div style={{ textAlign: 'right', fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
                       {content.length}/1000
                     </div>
                   </div>
 
                   <div style={s.field}>
                     <label style={s.label}>
-                      Email phản hồi <span style={{ color: '#6B7280', fontWeight: 400 }}>(tuỳ chọn)</span>
+                      Email phản hồi <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(tuỳ chọn)</span>
                     </label>
                     <input
                       type="email"
@@ -219,7 +185,7 @@ const s = {
   fab: {
     position: 'fixed', bottom: 80, left: 16, zIndex: 40,
     width: 40, height: 40, borderRadius: '50%',
-    background: 'rgba(26,18,48,0.9)', border: '1px solid rgba(139,92,246,0.3)',
+    background: 'rgba(26,18,48,0.9)', border: '1px solid rgba(var(--accent-rgb),0.3)',
     fontSize: 17, display: 'flex', alignItems: 'center', justifyContent: 'center',
     boxShadow: '0 4px 14px rgba(0,0,0,0.4)', cursor: 'pointer',
   },
@@ -230,42 +196,42 @@ const s = {
   },
   modal: {
     position: 'relative', width: '100%', maxWidth: 420,
-    background: '#1A1230', border: '1px solid rgba(139,92,246,0.25)',
+    background: 'var(--bg-primary)', border: '1px solid rgba(var(--accent-rgb),0.25)',
     borderRadius: 16, boxShadow: '0 20px 60px rgba(0,0,0,0.5)', overflow: 'hidden',
   },
   header: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    padding: '16px 20px', borderBottom: '1px solid rgba(139,92,246,0.15)',
+    padding: '16px 20px', borderBottom: '1px solid rgba(var(--accent-rgb),0.15)',
   },
-  headerTitle: { fontWeight: 600, color: '#F8F5FF', fontSize: 15, margin: 0 },
-  closeX: { background: 'none', border: 'none', color: '#A598C7', fontSize: 18, lineHeight: 1, cursor: 'pointer' },
+  headerTitle: { fontWeight: 600, color: 'var(--text-primary)', fontSize: 15, margin: 0 },
+  closeX: { background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 18, lineHeight: 1, cursor: 'pointer' },
   body: { padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 16 },
   field: { display: 'flex', flexDirection: 'column' },
-  label: { fontSize: 13, color: '#A598C7', fontWeight: 500, marginBottom: 8 },
+  label: { fontSize: 13, color: 'var(--text-muted)', fontWeight: 500, marginBottom: 8 },
   chip: {
     padding: '6px 12px', borderRadius: 50, fontSize: 13, cursor: 'pointer',
-    background: '#241A3D', border: '1px solid rgba(139,92,246,0.2)', color: '#A598C7',
+    background: 'var(--bg-elevated)', border: '1px solid rgba(var(--accent-rgb),0.2)', color: 'var(--text-muted)',
   },
   chipActive: {
     padding: '6px 12px', borderRadius: 50, fontSize: 13, cursor: 'pointer',
-    background: '#8B5CF6', border: '1px solid #8B5CF6', color: '#fff',
+    background: 'var(--btn-primary)', border: '1px solid var(--btn-primary)', color: '#fff',
   },
   textarea: {
-    width: '100%', background: '#241A3D', border: '1px solid rgba(139,92,246,0.25)',
-    borderRadius: 10, padding: '10px 12px', color: '#F8F5FF', fontSize: 14,
+    width: '100%', background: 'var(--bg-elevated)', border: '1px solid rgba(var(--accent-rgb),0.25)',
+    borderRadius: 10, padding: '10px 12px', color: 'var(--text-primary)', fontSize: 14,
     resize: 'none', outline: 'none', fontFamily: 'inherit',
   },
   input: {
-    width: '100%', background: '#241A3D', border: '1px solid rgba(139,92,246,0.25)',
-    borderRadius: 10, padding: '10px 12px', color: '#F8F5FF', fontSize: 14, outline: 'none',
+    width: '100%', background: 'var(--bg-elevated)', border: '1px solid rgba(var(--accent-rgb),0.25)',
+    borderRadius: 10, padding: '10px 12px', color: 'var(--text-primary)', fontSize: 14, outline: 'none',
   },
   errorText: { color: '#F43F5E', fontSize: 13, background: 'rgba(244,63,94,0.1)', padding: '8px 12px', borderRadius: 8, margin: 0 },
   btnSecondary: {
-    flex: 1, padding: '10px', borderRadius: 10, background: '#241A3D', border: 'none',
-    color: '#A598C7', fontSize: 14, cursor: 'pointer',
+    flex: 1, padding: '10px', borderRadius: 10, background: 'var(--bg-elevated)', border: 'none',
+    color: 'var(--text-muted)', fontSize: 14, cursor: 'pointer',
   },
   btnPrimary: {
-    flex: 1, padding: '10px', borderRadius: 10, background: '#8B5CF6', border: 'none',
+    flex: 1, padding: '10px', borderRadius: 10, background: 'var(--btn-primary)', border: 'none',
     color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer',
   },
 }
