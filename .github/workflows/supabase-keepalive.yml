@@ -1,0 +1,23 @@
+# Supabase Free tự pause sau 7 ngày không hoạt động.
+# Workflow này ping nhẹ 1 lần mỗi 5 ngày để giữ project thức.
+# Cần thêm 2 GitHub Secrets trong repo:
+#   SUPABASE_URL=https://<project-ref>.supabase.co
+#   SUPABASE_ANON_KEY=<anon public key>
+# Đặt file này vào: .github/workflows/supabase-keepalive.yml
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '0 2 */5 * *'  # 02:00 UTC, mỗi 5 ngày
+  workflow_dispatch:  # cho phép bấm chạy tay để test
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        run: |
+          curl -s -o /dev/null -w "HTTP %{http_code}\n" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/profiles?select=id&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
