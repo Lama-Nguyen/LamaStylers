@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useAuth } from '../../hooks/useAuth.jsx'
 import { AdSenseBanner, isAdSenseConfigured } from './AdSenseBanner'
 import { callApi } from '../../services/callApi'
+import { createCreditBalance } from '../../services/creditBalance'
 
 const REWARD_COUNT = 2
 const AD_DURATION  = 10
@@ -13,7 +14,7 @@ const AD_DURATION  = 10
 // (field thật của đúng action, xem lib/rateLimits.js) khi syncFromServer()
 // trả về, thường trong ~1 giây.
 const FREE_DAILY_LIMIT_FALLBACK    = 5
-const PREMIUM_DAILY_LIMIT_FALLBACK = 20
+const PREMIUM_DAILY_LIMIT_FALLBACK = Number.POSITIVE_INFINITY
 
 export const useGenerationCredits = (actionName) => {
   const { user, isPremium } = useAuth()
@@ -23,15 +24,25 @@ export const useGenerationCredits = (actionName) => {
   const [dailyLimit, setDailyLimit] = useState(fallbackLimit)
   const [credits, setCredits]       = useState(fallbackLimit)
   const [synced,  setSynced]        = useState(false)
+  const balanceRef = useRef(null)
+  const syncSequenceRef = useRef(0)
+  if (!balanceRef.current) balanceRef.current = createCreditBalance(fallbackLimit)
+
+  const setBalance = (value) => {
+    const next = balanceRef.current.set(value)
+    setCredits(next)
+  }
 
   const syncFromServer = useCallback(async () => {
     if (!user?.uid) return
+    const sequence = ++syncSequenceRef.current
     try {
       const result = await callApi('getGenerationCreditsStatus')
       const status = result?.[action]
-      if (status) {
-        setCredits(status.remaining)
-        if (typeof status.limit === 'number') setDailyLimit(status.limit)
+      if (status && sequence === syncSequenceRef.current) {
+        const unlimited = status.limit === null
+        setBalance(unlimited ? Number.POSITIVE_INFINITY : status.remaining)
+        setDailyLimit(unlimited ? Number.POSITIVE_INFINITY : status.limit)
       }
     } catch (e) {
       console.warn(`[credits] sync thất bại (${action}):`, e.message)
@@ -40,34 +51,30 @@ export const useGenerationCredits = (actionName) => {
     }
   }, [user?.uid, action])
 
-  useEffect(() => { syncFromServer() }, [syncFromServer])
-
   useEffect(() => {
-    setCredits(fallbackLimit)
+    // Invalidate any older response from the previous entitlement/action.
+    syncSequenceRef.current += 1
+    setBalance(fallbackLimit)
     setDailyLimit(fallbackLimit)
     setSynced(false)
     syncFromServer()
-  }, [isPremium])
+  }, [fallbackLimit, syncFromServer])
 
-  // Trả true nếu còn credits và đã trừ, false nếu hết
-  const consume = () => {
-    let ok = false
-    setCredits(n => {
-      if (n <= 0) return n
-      ok = true
-      return n - 1
-    })
+  // Trừ đồng bộ trong ledger trước, rồi cập nhật React snapshot.
+  const consume = useCallback(() => {
+    const ok = balanceRef.current.consume()
+    setCredits(balanceRef.current.get())
     return ok
-  }
+  }, [])
 
-  const refund = () => {
-    setCredits(n => n + 1)
-  }
+  const refund = useCallback(() => {
+    setCredits(balanceRef.current.refund())
+  }, [])
 
   // add(n): cộng n lượt (dùng sau khi huỷ, lỗi, hoặc nhận thưởng quảng cáo)
-  const add = (n = 1) => {
-    setCredits(c => c + n)
-  }
+  const add = useCallback((n = 1) => {
+    setCredits(balanceRef.current.add(n))
+  }, [])
 
   const syncAfterGenerate = () => {
     setTimeout(syncFromServer, 500)
@@ -77,7 +84,7 @@ export const useGenerationCredits = (actionName) => {
 }
 
 export const RewardedAd = ({ trigger, onReward, onClose }) => {
-  const { user, isPremium }           = useAuth()
+  const { isPremium }                 = useAuth()
   const [visible, setVisible]         = useState(false)
   const [countdown, setCountdown]     = useState(AD_DURATION)
   const [done, setDone]               = useState(false)
@@ -150,8 +157,8 @@ export const RewardedAd = ({ trigger, onReward, onClose }) => {
         <h3 style={s.adTitle}>{adAvailable ? 'Quảng cáo' : 'Chờ để nhận lượt'}</h3>
         <p style={s.adSub}>
           {adAvailable
-            ? <>Xem để nhận <strong style={{ color: '#F59E0B' }}>{REWARD_COUNT} lượt tạo outfit</strong> miễn phí</>
-            : <>Chờ {AD_DURATION}s để nhận <strong style={{ color: '#F59E0B' }}>{REWARD_COUNT} lượt</strong></>
+            ? <>Xem để nhận <strong style={{ color: 'var(--gold)' }}>{REWARD_COUNT} lượt tạo outfit</strong> miễn phí</>
+            : <>Chờ {AD_DURATION}s để nhận <strong style={{ color: 'var(--gold)' }}>{REWARD_COUNT} lượt</strong></>
           }
         </p>
 
@@ -160,7 +167,7 @@ export const RewardedAd = ({ trigger, onReward, onClose }) => {
             ? <AdSenseBanner adSlot={import.meta.env.VITE_ADSENSE_REWARDED_SLOT} style={{ minHeight: 100 }} />
             : (
               <div style={s.adPlaceholder}>
-                <p style={{ color: '#6B5E8A', fontSize: 13, margin: 0 }}>
+                <p style={{ color: 'var(--text-muted)', fontSize: 13, margin: 0 }}>
                   Tính năng quảng cáo sắp ra mắt ✨
                 </p>
               </div>
@@ -170,7 +177,7 @@ export const RewardedAd = ({ trigger, onReward, onClose }) => {
 
         <div style={s.countWrap}>
           <svg width="72" height="72" viewBox="0 0 72 72">
-            <circle cx="36" cy="36" r="30" fill="none" stroke="#241848" strokeWidth="6"/>
+            <circle cx="36" cy="36" r="30" fill="none" stroke="var(--bg-elevated)" strokeWidth="6"/>
             <circle
               cx="36" cy="36" r="30" fill="none"
               stroke="url(#ring)" strokeWidth="6"
@@ -182,7 +189,7 @@ export const RewardedAd = ({ trigger, onReward, onClose }) => {
             />
             <defs>
               <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#8B5CF6"/>
+                <stop offset="0%" stopColor="var(--accent)"/>
                 <stop offset="100%" stopColor="#F43F5E"/>
               </linearGradient>
             </defs>
@@ -196,8 +203,8 @@ export const RewardedAd = ({ trigger, onReward, onClose }) => {
 
         <div style={s.rewardBadge}>
           <span style={{ fontSize: 18 }}>⭐</span>
-          <span style={{ color: '#F8F5FF', fontSize: 13 }}>
-            Phần thưởng: <strong style={{ color: '#F59E0B' }}>+{REWARD_COUNT} lượt tạo outfit</strong>
+          <span style={{ color: 'var(--text-primary)', fontSize: 13 }}>
+            Phần thưởng: <strong style={{ color: 'var(--gold)' }}>+{REWARD_COUNT} lượt tạo outfit</strong>
           </span>
         </div>
 
@@ -206,7 +213,7 @@ export const RewardedAd = ({ trigger, onReward, onClose }) => {
             {claiming ? '⏳ Đang xác nhận...' : '🎁 Nhận thưởng & Tạo outfit ngay!'}
           </button>
         ) : (
-          <p style={{ color: '#6B5E8A', fontSize: 12, marginTop: 12 }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 12 }}>
             Vui lòng chờ {countdown}s để nhận thưởng...
           </p>
         )}
@@ -222,33 +229,33 @@ const s = {
     zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
   },
   card: {
-    background: '#1A1230', border: '1px solid rgba(139,92,246,0.3)',
+    background: 'var(--bg-primary)', border: '1px solid rgba(var(--accent-rgb),0.3)',
     borderRadius: 20, padding: '28px 24px',
     width: '100%', maxWidth: 360, textAlign: 'center', position: 'relative',
     boxShadow: '0 20px 60px rgba(0,0,0,0.7)',
   },
   skipX: {
     position: 'absolute', top: 12, right: 14,
-    background: 'none', border: 'none', color: '#6B5E8A', fontSize: 18, cursor: 'pointer', padding: 4,
+    background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 18, cursor: 'pointer', padding: 4,
   },
-  adSlotWrap: { width: '100%', minHeight: 100, marginBottom: 16, borderRadius: 10, overflow: 'hidden', background: 'rgba(255,255,255,0.03)' },
+  adSlotWrap: { width: '100%', minHeight: 100, marginBottom: 16, borderRadius: 10, overflow: 'hidden', background: 'var(--surface-subtle)' },
   adPlaceholder: { minHeight: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
   adTitle: { fontSize: 20, fontWeight: 700, marginBottom: 6 },
-  adSub: { color: '#A598C7', fontSize: 14, marginBottom: 20 },
+  adSub: { color: 'var(--text-muted)', fontSize: 14, marginBottom: 20 },
   countWrap: { position: 'relative', width: 72, height: 72, margin: '0 auto 16px', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  countNum: { position: 'absolute', fontSize: 22, fontWeight: 700, color: '#A78BFA' },
-  barBg: { width: '100%', height: 4, background: '#241848', borderRadius: 2, overflow: 'hidden', marginBottom: 18 },
-  barFill: { height: '100%', borderRadius: 2, background: 'linear-gradient(90deg, #8B5CF6, #F43F5E)' },
+  countNum: { position: 'absolute', fontSize: 22, fontWeight: 700, color: 'var(--accent-light)' },
+  barBg: { width: '100%', height: 4, background: 'var(--bg-elevated)', borderRadius: 2, overflow: 'hidden', marginBottom: 18 },
+  barFill: { height: '100%', borderRadius: 2, background: 'linear-gradient(90deg, var(--accent), #F43F5E)' },
   rewardBadge: {
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-    background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)',
+    background: 'rgba(var(--gold-rgb),0.1)', border: '1px solid rgba(var(--gold-rgb),0.3)',
     borderRadius: 10, padding: '10px 16px', marginBottom: 16,
   },
   collectBtn: {
-    width: '100%', background: 'linear-gradient(135deg, #8B5CF6, #F43F5E)',
+    width: '100%', background: 'linear-gradient(135deg, var(--btn-primary), #F43F5E)',
     border: 'none', borderRadius: 50, padding: '14px 20px',
     color: '#fff', fontSize: 15, fontWeight: 700, cursor: 'pointer',
-    boxShadow: '0 4px 20px rgba(139,92,246,0.4)',
+    boxShadow: '0 4px 20px rgba(var(--accent-rgb),0.4)',
     opacity: 1, transition: 'opacity 0.2s',
   },
 }
