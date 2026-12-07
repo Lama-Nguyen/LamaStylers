@@ -6,9 +6,9 @@ const SHIMMER_CSS = `
 .skeleton-block {
   background: linear-gradient(
     90deg,
-    rgba(255,255,255,0.04) 0%,
-    rgba(255,255,255,0.10) 50%,
-    rgba(255,255,255,0.04) 100%
+    var(--surface-subtle) 0%,
+    var(--surface-subtle) 50%,
+    var(--surface-subtle) 100%
   );
   background-size: 800px 100%;
   animation: shimmer 1.4s ease-in-out infinite;
@@ -29,10 +29,10 @@ export function WardrobeSkeletonCard() {
   injectCSS()
   return (
     <div style={{
-      background: 'rgba(255,255,255,0.03)',
+      background: 'var(--surface-subtle)',
       borderRadius: 16,
       overflow: 'hidden',
-      border: '1px solid rgba(255,255,255,0.06)',
+      border: '1px solid var(--surface-subtle)',
     }}>
       {}
       <div className="skeleton-block" style={{ width: '100%', paddingBottom: '100%' }} />
@@ -48,9 +48,9 @@ export function OutfitSkeletonCard() {
   injectCSS()
   return (
     <div style={{
-      background: 'rgba(255,255,255,0.03)',
+      background: 'var(--surface-subtle)',
       borderRadius: 16, padding: 14,
-      border: '1px solid rgba(255,255,255,0.06)',
+      border: '1px solid var(--surface-subtle)',
       display: 'flex', flexDirection: 'column', gap: 10,
     }}>
       {}
@@ -101,9 +101,9 @@ export function ListRowSkeleton() {
     <div style={{
       display: 'flex', alignItems: 'center', gap: 12,
       padding: '14px 16px',
-      background: 'rgba(255,255,255,0.03)',
+      background: 'var(--surface-subtle)',
       borderRadius: 12,
-      border: '1px solid rgba(255,255,255,0.06)',
+      border: '1px solid var(--surface-subtle)',
     }}>
       <div className="skeleton-block" style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0 }} />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -134,8 +134,8 @@ export function StatsSkeleton() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
           {[0, 1, 2].map(i => (
             <div key={i} style={{
-              background: 'rgba(255,255,255,0.03)', borderRadius: 14, padding: 14,
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'var(--surface-subtle)', borderRadius: 14, padding: 14,
+              border: '1px solid var(--surface-subtle)',
               display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center',
             }}>
               <div className="skeleton-block" style={{ width: 28, height: 28, borderRadius: 8 }} />

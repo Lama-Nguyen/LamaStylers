@@ -7,7 +7,6 @@ export default function PWAInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null)
   const [show, setShow]                     = useState(false)
   const [isIOS, setIsIOS]                   = useState(false)
-  const [installed, setInstalled]           = useState(false)
 
   useEffect(() => {
 
@@ -31,7 +30,6 @@ export default function PWAInstallPrompt() {
       }
       window.addEventListener('beforeinstallprompt', handler)
       window.addEventListener('appinstalled', () => {
-        setInstalled(true)
         setShow(false)
       })
       return () => {
@@ -45,8 +43,7 @@ export default function PWAInstallPrompt() {
   const handleInstall = async () => {
     if (!deferredPrompt) return
     deferredPrompt.prompt()
-    const { outcome } = await deferredPrompt.userChoice
-    if (outcome === 'accepted') setInstalled(true)
+    await deferredPrompt.userChoice
     setDeferredPrompt(null)
     setShow(false)
   }
@@ -73,30 +70,30 @@ export default function PWAInstallPrompt() {
       {}
       <div style={{
         position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 1101,
-        background: '#1A1030',
-        borderTop: '1px solid rgba(139,92,246,0.3)',
+        background: 'var(--bg-primary)',
+        borderTop: '1px solid rgba(var(--accent-rgb),0.3)',
         borderRadius: '20px 20px 0 0',
         padding: '20px 20px calc(20px + env(safe-area-inset-bottom))',
         animation: 'slideUp 0.3s ease',
       }}>
         {}
         <div style={{
-          width: 40, height: 4, background: 'rgba(255,255,255,0.15)',
+          width: 40, height: 4, background: 'var(--surface-subtle)',
           borderRadius: 2, margin: '0 auto 20px',
         }} />
 
         {}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
           <img
-            src="/icon-192.png"
-            alt="Lama Stylers"
-            style={{ width: 56, height: 56, borderRadius: 14, border: '2px solid rgba(139,92,246,0.4)' }}
+            src="/icon-110.webp"
+            alt=""
+            style={{ width: 56, height: 56, borderRadius: 14, border: '2px solid rgba(var(--accent-rgb),0.4)' }}
           />
           <div>
-            <div style={{ fontSize: 17, fontWeight: 700, color: '#F3E8FF' }}>
+            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--accent-light)' }}>
               Cài Lama Stylers
             </div>
-            <div style={{ fontSize: 13, color: '#A78BFA', marginTop: 2 }}>
+            <div style={{ fontSize: 13, color: 'var(--accent-light)', marginTop: 2 }}>
               Truy cập nhanh hơn từ màn hình chính
             </div>
           </div>
@@ -104,7 +101,7 @@ export default function PWAInstallPrompt() {
 
         {}
         <div style={{
-          background: 'rgba(139,92,246,0.08)',
+          background: 'rgba(var(--accent-rgb),0.08)',
           borderRadius: 12, padding: '12px 14px', marginBottom: 18,
           display: 'flex', flexDirection: 'column', gap: 8,
         }}>
@@ -115,7 +112,7 @@ export default function PWAInstallPrompt() {
           ].map(([icon, text]) => (
             <div key={text} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 18 }}>{icon}</span>
-              <span style={{ fontSize: 13, color: '#D1C7F0' }}>{text}</span>
+              <span style={{ fontSize: 13, color: 'var(--accent-light)' }}>{text}</span>
             </div>
           ))}
         </div>
@@ -123,7 +120,7 @@ export default function PWAInstallPrompt() {
         {isIOS ? (
 
           <div style={{ marginBottom: 18 }}>
-            <p style={{ fontSize: 13, color: '#A78BFA', marginBottom: 10 }}>
+            <p style={{ fontSize: 13, color: 'var(--accent-light)', marginBottom: 10 }}>
               Trên Safari, bấm:
             </p>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -133,9 +130,9 @@ export default function PWAInstallPrompt() {
                 { icon: '➕', label: 'Thêm vào màn hình chính' },
               ].map((s, i) => (
                 <span key={i} style={{
-                  background: 'rgba(139,92,246,0.15)', borderRadius: 8,
-                  padding: '4px 10px', fontSize: 13, color: '#E9D5FF',
-                  border: '1px solid rgba(139,92,246,0.3)',
+                  background: 'rgba(var(--accent-rgb),0.15)', borderRadius: 8,
+                  padding: '4px 10px', fontSize: 13, color: 'var(--accent-light)',
+                  border: '1px solid rgba(var(--accent-rgb),0.3)',
                 }}>
                   {s.icon} {s.label}
                 </span>
@@ -147,7 +144,7 @@ export default function PWAInstallPrompt() {
             onClick={handleInstall}
             style={{
               width: '100%', padding: '14px',
-              background: 'linear-gradient(135deg,#8B5CF6,#7C3AED)',
+              background: 'linear-gradient(135deg,var(--btn-primary),var(--btn-primary-dark))',
               border: 'none', borderRadius: 14,
               color: '#fff', fontWeight: 700, fontSize: 15,
               cursor: 'pointer', marginBottom: 10,
@@ -162,7 +159,7 @@ export default function PWAInstallPrompt() {
           style={{
             width: '100%', padding: '12px',
             background: 'none', border: 'none',
-            color: '#6B5E8A', fontSize: 14, cursor: 'pointer',
+            color: 'var(--text-muted)', fontSize: 14, cursor: 'pointer',
           }}
         >
           Không, cảm ơn

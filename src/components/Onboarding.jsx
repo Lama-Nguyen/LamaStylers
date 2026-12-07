@@ -1,17 +1,12 @@
 import { useState } from 'react'
-
-const DONE_KEY_PREFIX = 'onboarding_done_v1'
-
-function doneKey(uid) {
-  return uid ? `${DONE_KEY_PREFIX}_${uid}` : DONE_KEY_PREFIX
-}
+import { markOnboardingDone } from '../services/onboardingStorage'
 
 const STEPS = [
   {
     icon: '👗',
     title: 'Tủ đồ thông minh',
     desc: 'Chụp ảnh hoặc upload quần áo của bạn. AI tự động nhận diện loại, màu sắc, chất liệu.',
-    color: '#8B5CF6',
+    color: 'var(--accent)',
   },
   {
     icon: '✨',
@@ -23,7 +18,7 @@ const STEPS = [
     icon: '✦',
     title: 'Hỏi Hạ Vy',
     desc: 'Trợ lý thời trang AI Hạ Vy sẵn sàng tư vấn phối đồ, xu hướng, và gợi ý mua thêm khi cần.',
-    color: '#A78BFA',
+    color: 'var(--accent-light)',
   },
   {
     icon: '📊',
@@ -33,13 +28,6 @@ const STEPS = [
   },
 ]
 
-export function isOnboardingDone(uid) {
-  // Ưu tiên key theo uid; fallback key cũ (cùng browser) để không hiện lại onboarding
-  if (uid && localStorage.getItem(doneKey(uid))) return true
-  if (localStorage.getItem(DONE_KEY_PREFIX)) return true
-  return false
-}
-
 export default function Onboarding({ onDone, userId }) {
   const [step, setStep] = useState(0)
 
@@ -47,9 +35,7 @@ export default function Onboarding({ onDone, userId }) {
   const isLast  = step === STEPS.length - 1
 
   const markDone = () => {
-    localStorage.setItem(doneKey(userId), '1')
-    // Giữ key cũ để tương thích phiên bản trước
-    localStorage.setItem(DONE_KEY_PREFIX, '1')
+    markOnboardingDone(userId)
   }
 
   const next = () => {
@@ -69,7 +55,7 @@ export default function Onboarding({ onDone, userId }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 2000,
-      background: '#0F0A1E',
+      background: 'var(--bg-primary)',
       display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center',
       padding: '32px 24px',
@@ -81,7 +67,7 @@ export default function Onboarding({ onDone, userId }) {
         <button onClick={skip} style={{
           position: 'absolute', top: 20, right: 20,
           background: 'none', border: 'none',
-          color: '#6B5E8A', fontSize: 14, cursor: 'pointer',
+          color: 'var(--text-muted)', fontSize: 14, cursor: 'pointer',
         }}>
           Bỏ qua
         </button>
@@ -93,7 +79,7 @@ export default function Onboarding({ onDone, userId }) {
           <div key={i} style={{
             width: i === step ? 24 : 8,
             height: 8, borderRadius: 4,
-            background: i === step ? current.color : 'rgba(255,255,255,0.15)',
+            background: i === step ? current.color : 'var(--surface-subtle)',
             transition: 'all 0.3s ease',
           }} />
         ))}
@@ -114,14 +100,14 @@ export default function Onboarding({ onDone, userId }) {
 
       {}
       <h2 style={{
-        fontSize: 24, fontWeight: 800, color: '#F3E8FF',
+        fontSize: 24, fontWeight: 800, color: 'var(--accent-light)',
         textAlign: 'center', marginBottom: 14, lineHeight: 1.3,
         animation: 'obFade 0.35s ease',
       }}>
         {current.title}
       </h2>
       <p style={{
-        fontSize: 15, color: '#9CA3AF',
+        fontSize: 15, color: 'var(--text-muted)',
         textAlign: 'center', lineHeight: 1.7,
         maxWidth: 320, marginBottom: 56,
         animation: 'obFade 0.35s ease',
