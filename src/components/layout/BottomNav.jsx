@@ -4,7 +4,7 @@ const TABS = [
   { path: '/home',          label: 'Trang chủ', icon: HomeIcon },
   { path: '/wardrobe',      label: 'Tủ đồ',     icon: WardrobeIcon },
   { path: '/outfits',       label: 'Phối đồ',   icon: OutfitIcon },
-  { path: '/favorites',     label: 'Yêu thích', icon: HeartIcon },
+  { path: '/community',     label: 'Cộng đồng', icon: CommunityIcon },
   { path: '/notifications', label: 'Thông báo', icon: BellIcon },
   { path: '/settings',      label: 'Cài đặt',   icon: SettingsIcon },
 ]
@@ -14,11 +14,12 @@ export default function BottomNav({ unreadCount = 0 }) {
   const { pathname } = useLocation()
 
   return (
-    <nav className="bottom-nav">
+    <nav className="bottom-nav" aria-label="Điều hướng chính">
       {TABS.map(({ path, label, icon: Icon }) => (
         <button
           key={path}
-          className={`nav-item ${pathname === path ? 'active' : ''}`}
+          className={`nav-item hvr-grow ${pathname === path ? 'active' : ''}`}
+          aria-current={pathname === path ? 'page' : undefined}
           onClick={() => navigate(path)}
         >
           <span style={{ position: 'relative', display: 'inline-flex' }}>
@@ -44,7 +45,7 @@ const badgeStyle = {
   borderRadius: 8,
   display: 'flex', alignItems: 'center', justifyContent: 'center',
   padding: '0 3px', lineHeight: 1,
-  border: '2px solid #0F0A1E',
+  border: '2px solid var(--bg-primary)',
 }
 
 function HomeIcon() {
@@ -62,9 +63,9 @@ function OutfitIcon() {
     <path d="M12 2L4.5 6.5v4l7.5 4 7.5-4v-4z"/><path d="M4.5 10.5v7L12 22l7.5-4.5v-7"/>
   </svg>
 }
-function HeartIcon() {
+function CommunityIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
+    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>
   </svg>
 }
 function BellIcon() {
