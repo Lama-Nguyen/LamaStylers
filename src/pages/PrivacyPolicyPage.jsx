@@ -5,7 +5,7 @@ const OWNER = {
   address: 'Việt Nam',
   email:   'lamepzaipro@gmail.com',
   phone:   '',              // TODO: điền số điện thoại nếu muốn
-  updated: '27/07/2026',
+  updated: '26/11/2026',
 }
 
 export default function PrivacyPolicyPage() {
@@ -40,13 +40,14 @@ export default function PrivacyPolicyPage() {
             <li><strong>Thông tin tài khoản:</strong> tên hiển thị, địa chỉ email, mật khẩu (được mã hóa — chúng tôi không đọc được mật khẩu của bạn)</li>
             <li><strong>Ảnh trang phục:</strong> ảnh do bạn chụp hoặc tải lên để phân tích và quản lý tủ đồ</li>
             <li><strong>Số đo cơ thể:</strong> thông tin tùy chọn bạn nhập để nhận gợi ý phù hợp hơn (chiều cao, cân nặng, số đo nếu có)</li>
+            <li><strong>Địa điểm thời tiết:</strong> tên thành phố/quốc gia bạn nêu rõ trong câu hỏi khi muốn nhận gợi ý trang phục theo thời tiết</li>
             <li><strong>Thông tin thanh toán:</strong> mã giao dịch chuyển khoản ngân hàng (chúng tôi xác nhận qua webhook SePay — chúng tôi KHÔNG lưu số thẻ tín dụng, thông tin thẻ, hay tài khoản ngân hàng của bạn)</li>
             <li><strong>Phản hồi & góp ý:</strong> nội dung bạn gửi qua form phản hồi trong ứng dụng</li>
           </ul>
 
           <SubTitle>2.2 Dữ liệu thu thập tự động</SubTitle>
           <ul>
-            <li><strong>Dữ liệu sử dụng:</strong> các tính năng bạn dùng, tần suất truy cập, thời gian trong ứng dụng (qua Firebase Analytics — ẩn danh)</li>
+            <li><strong>Dữ liệu sử dụng:</strong> các tính năng bạn dùng, tần suất truy cập, thời gian trong ứng dụng (ẩn danh)</li>
             <li><strong>Thông tin thiết bị:</strong> loại trình duyệt, hệ điều hành, mã định danh phiên đăng nhập (không phải IMEI hay định danh phần cứng cố định)</li>
             <li><strong>Nhật ký lỗi:</strong> thông tin kỹ thuật khi ứng dụng gặp sự cố, để chúng tôi sửa lỗi</li>
           </ul>
@@ -70,24 +71,41 @@ export default function PrivacyPolicyPage() {
         <Section title="4. Chia Sẻ Dữ Liệu Với Bên Thứ Ba">
           <p>Chúng tôi chia sẻ dữ liệu <strong>hạn chế và có mục đích</strong> với các nhà cung cấp dịch vụ kỹ thuật:</p>
           <ul>
-            <li><strong>Google Firebase / Firestore:</strong> lưu trữ dữ liệu người dùng, xác thực đăng nhập</li>
+            <li><strong>Supabase (Postgres + Auth):</strong> lưu trữ dữ liệu người dùng, xác thực đăng nhập</li>
             <li><strong>Cloudinary:</strong> lưu trữ và xử lý ảnh trang phục</li>
             <li><strong>Google Gemini / AI API:</strong> phân tích ảnh và gợi ý outfit (ảnh được gửi để xử lý, không lưu lại ở phía Google theo API policy)</li>
+            <li><strong>Open-Meteo:</strong> khi bạn nêu rõ địa điểm và hỏi về thời tiết, tên địa điểm đó được gửi từ backend để lấy thời tiết hiện tại và dùng trong gợi ý; vị trí GPS không được yêu cầu cho tính năng này. Open-Meteo không yêu cầu API key hay tài khoản</li>
             <li><strong>SePay:</strong> xác minh giao dịch chuyển khoản ngân hàng</li>
-            <li><strong>Netlify:</strong> hosting và xử lý API backend</li>
+            <li><strong>Vercel:</strong> hosting và xử lý API backend</li>
           </ul>
-          <p style={{ color: '#F59E0B', marginTop: 12 }}>
+          <p style={{ color: 'var(--gold)', marginTop: 12 }}>
             ⚠️ Tất cả các bên trên đều ký cam kết bảo mật dữ liệu (DPA). Chúng tôi <strong>không bán, không cho thuê, không trao đổi</strong> dữ liệu của bạn với bất kỳ bên thứ ba nào vì mục đích thương mại.
           </p>
         </Section>
 
         {}
+        <Section title="4a. Liên Kết Tiếp Thị (Affiliate) & Giới Tính">
+          <p>
+            Một số gợi ý mua đồ trong ứng dụng là <strong>liên kết tiếp thị</strong> (ví dụ Shopee, Lazada).
+            Lama Stylers có thể nhận hoa hồng khi bạn mua hàng qua các liên kết này; giá bạn trả không thay đổi.
+          </p>
+          <p>
+            Khi bạn bấm vào một gợi ý, chúng tôi ghi lại <strong>mã tài khoản, loại đồ, sàn thương mại và thời điểm bấm</strong>{' '}
+            để đánh giá hiệu quả gợi ý. Sàn thương mại chỉ nhận từ khoá tìm kiếm trong đường dẫn (ví dụ "quần tây nam"),
+            không nhận tủ đồ hay thông tin cá nhân của bạn từ chúng tôi. Việc mua hàng trên sàn tuân theo chính sách của sàn đó.
+          </p>
+          <p>
+            Trường <strong>giới tính</strong> là tuỳ chọn, chỉ dùng để ghép từ khoá tìm kiếm cho phù hợp. Bạn có thể
+            không điền hoặc xoá bằng cách liên hệ chúng tôi theo mục 10.
+          </p>
+        </Section>
+
         <Section title="5. Thời Gian Lưu Trữ">
           <ul>
             <li><strong>Dữ liệu tài khoản & tủ đồ:</strong> lưu trữ cho đến khi bạn xóa tài khoản</li>
             <li><strong>Ảnh trang phục trên Cloudinary:</strong> bị xóa trong vòng 24 giờ sau khi bạn xóa món đồ hoặc xóa tài khoản</li>
             <li><strong>Nhật ký giao dịch:</strong> lưu tối đa 12 tháng theo yêu cầu kế toán/thuế</li>
-            <li><strong>Dữ liệu analytics (ẩn danh):</strong> lưu trữ tối đa 14 tháng theo chính sách Firebase Analytics</li>
+            <li><strong>Dữ liệu analytics (ẩn danh):</strong> không thu thập analytics bên thứ ba; dữ liệu sử dụng ẩn danh (nếu có) lưu tối đa 14 tháng</li>
             <li><strong>Pending uploads (ảnh chưa lưu):</strong> tự động xóa sau 7 ngày nếu bạn không hoàn thành bước lưu</li>
           </ul>
         </Section>
@@ -110,9 +128,9 @@ export default function PrivacyPolicyPage() {
         <Section title="7. Biện Pháp Bảo Mật">
           <ul>
             <li>Dữ liệu truyền tải được mã hóa HTTPS/TLS</li>
-            <li>Mật khẩu được mã hóa một chiều bởi Firebase Authentication (bcrypt) — chúng tôi không thể đọc mật khẩu của bạn</li>
-            <li>Truy cập Firestore được kiểm soát bởi Security Rules — người dùng chỉ đọc/ghi được dữ liệu của chính mình</li>
-            <li>API keys và credentials KHÔNG nằm trong code frontend (lưu trong Netlify Environment Variables)</li>
+            <li>Mật khẩu được mã hóa một chiều bởi Supabase Auth (bcrypt) — chúng tôi không thể đọc mật khẩu của bạn</li>
+            <li>Truy cập dữ liệu được kiểm soát bởi Row Level Security (RLS) của Supabase — người dùng chỉ đọc/ghi được dữ liệu của chính mình</li>
+            <li>API keys và credentials KHÔNG nằm trong code frontend (lưu trong Vercel Environment Variables)</li>
           </ul>
         </Section>
 
@@ -120,7 +138,7 @@ export default function PrivacyPolicyPage() {
         <Section title="8. Cookie & Local Storage">
           <p>Lama Stylers là Progressive Web App (PWA). Chúng tôi sử dụng:</p>
           <ul>
-            <li><strong>Firebase Auth Token:</strong> lưu trong trình duyệt để duy trì đăng nhập (xóa khi bạn đăng xuất)</li>
+            <li><strong>Supabase Auth Token:</strong> lưu trong trình duyệt để duy trì đăng nhập (xóa khi bạn đăng xuất)</li>
             <li><strong>Service Worker Cache:</strong> lưu tài nguyên ứng dụng để hoạt động offline — không chứa dữ liệu cá nhân</li>
           </ul>
           <p>Chúng tôi <strong>không</strong> sử dụng cookie theo dõi quảng cáo hoặc cookie của bên thứ ba.</p>
@@ -167,8 +185,8 @@ function SubTitle({ children }) {
 const s = {
   page: {
     minHeight: '100vh',
-    background: '#0F0A1E',
-    color: '#F8F5FF',
+    background: 'var(--bg-primary)',
+    color: 'var(--text-primary)',
     fontFamily: 'system-ui, -apple-system, sans-serif',
     padding: '20px 16px 60px',
   },
@@ -179,7 +197,7 @@ const s = {
   back: {
     background: 'none',
     border: 'none',
-    color: '#8B5CF6',
+    color: 'var(--accent)',
     fontSize: 14,
     cursor: 'pointer',
     padding: '0 0 16px',
@@ -188,33 +206,33 @@ const s = {
   title: {
     fontSize: 26,
     fontWeight: 700,
-    color: '#F8F5FF',
+    color: 'var(--text-primary)',
     margin: '0 0 6px',
   },
   subtitle: {
-    color: '#6B5E8A',
+    color: 'var(--text-muted)',
     fontSize: 13,
     margin: '0 0 28px',
   },
   section: {
     marginBottom: 28,
-    background: '#1A1230',
+    background: 'var(--bg-primary)',
     borderRadius: 16,
     padding: '20px 20px 16px',
-    border: '1px solid rgba(139,92,246,0.15)',
+    border: '1px solid rgba(var(--accent-rgb),0.15)',
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: 700,
-    color: '#C4B5FD',
+    color: 'var(--accent-light)',
     margin: '0 0 14px',
     paddingBottom: 10,
-    borderBottom: '1px solid rgba(139,92,246,0.15)',
+    borderBottom: '1px solid rgba(var(--accent-rgb),0.15)',
   },
   sectionBody: {
     fontSize: 14,
     lineHeight: 1.7,
-    color: '#C4B5FD',
+    color: 'var(--accent-light)',
     '& ul': { paddingLeft: 20 },
     '& li': { marginBottom: 8 },
     '& p':  { marginTop: 0, marginBottom: 10 },
@@ -222,20 +240,20 @@ const s = {
   subTitle: {
     fontSize: 13,
     fontWeight: 600,
-    color: '#A598C7',
+    color: 'var(--text-muted)',
     margin: '14px 0 8px',
   },
-  link: { color: '#8B5CF6' },
+  link: { color: 'var(--accent)' },
   footer: {
     textAlign: 'center',
-    color: '#6B5E8A',
+    color: 'var(--text-muted)',
     fontSize: 12,
     marginTop: 32,
   },
   backBtn: {
-    background: 'rgba(139,92,246,0.15)',
-    border: '1px solid rgba(139,92,246,0.3)',
-    color: '#8B5CF6',
+    background: 'rgba(var(--accent-rgb),0.15)',
+    border: '1px solid rgba(var(--accent-rgb),0.3)',
+    color: 'var(--accent)',
     borderRadius: 50,
     padding: '10px 24px',
     fontSize: 14,

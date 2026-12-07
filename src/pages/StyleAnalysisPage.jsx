@@ -2,12 +2,12 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { getClothingItems, getColorString } from '../services/wardrobeService'
 import { getOutfits } from '../services/outfitService'
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore'
 
 import { callApi } from '../services/callApi'
 import { getGeminiApiKey } from '../services/apiKeyService'
-import { db } from '../services/firebase'
+import { supabase } from '../services/supabase'
 import { StatsSkeleton } from '../components/SkeletonCard'
+import MissingItemsCard from '../components/MissingItemsCard'
 import { isCallableErrorCode } from '../services/errorMessages'
 import {
   PieChart, Pie, Cell, Tooltip,
@@ -25,13 +25,22 @@ const SIZE_GROUP_ORDER = [
   'Free size','Không rõ',
 ]
 
-const COLOR_MAP = {
-  'Đen':'#1a1a1a','Trắng':'#f5f5f5','Xám':'#9ca3af','Đỏ':'#ef4444',
-  'Hồng':'#ec4899','Cam':'#f97316','Vàng':'#eab308','Xanh lá':'#22c55e',
-  'Xanh dương':'#3b82f6','Xanh navy':'#1e3a5f','Tím':'#a855f7',
-  'Nâu':'#92400e','Be':'#d4b483','Kem':'#fef3c7','Rêu':'#65a30d',
+// (v3.1.31) Bảng clothing_items không có cột size — size nằm trong
+// measurements JSONB (dài dây/cỡ nhẫn/chiều dài quần) hoặc size form nhanh
+// (đã gộp vào measurements khi lưu). Đếm cả 2 chỗ, "Không rõ" vẫn tính là chưa có.
+function hasItemSize(item) {
+  const top = item.size && item.size !== 'Không rõ' ? item.size : null
+  const m = item.measurements?.size && item.measurements.size !== 'Không rõ' ? item.measurements.size : null
+  return Boolean(top || m)
 }
-const FALLBACK_COLORS = ['#8B5CF6','#F43F5E','#F59E0B','#10B981','#3B82F6','#EC4899','#14B8A6']
+
+const COLOR_MAP = {
+  'Đen':'var(--bg-primary)','Trắng':'#f5f5f5','Xám':'var(--text-muted)','Đỏ':'#ef4444',
+  'Hồng':'#ec4899','Cam':'#f97316','Vàng':'#eab308','Xanh lá':'#22c55e',
+  'Xanh dương':'var(--accent-light)','Xanh navy':'var(--bg-elevated)','Tím':'var(--accent-light)',
+  'Nâu':'var(--gold-deep)','Be':'var(--gold-light)','Kem':'#fef3c7','Rêu':'#65a30d',
+}
+const FALLBACK_COLORS = ['var(--accent)','#F43F5E','var(--gold)','#10B981','var(--accent-light)','#EC4899','#14B8A6']
 const getColor = (name, idx) => COLOR_MAP[name] || FALLBACK_COLORS[idx % FALLBACK_COLORS.length]
 
 const getCurrentTrend = () => {
@@ -61,7 +70,7 @@ const STYLE_DESC = {
 }
 
 // Khớp đúng 11 giá trị STYLE_TAGS backend gán cho từng món khi phân tích ảnh
-// (netlify/functions/lib/constants.js). Dùng để tổng hợp phong cách theo dữ liệu
+// (api/_lib/constants.ts). Dùng để tổng hợp phong cách theo dữ liệu
 // AI đã gán thật, thay vì chỉ đoán qua loại đồ — cho phép phát hiện phong cách lai.
 const STYLE_TAG_LABELS = {
   'minimal':       'Tối giản',
@@ -135,13 +144,14 @@ const useStyleHistory = (uid, currentStats) => {
     const fmt = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
     const now  = new Date()
     const prev = new Date(now); prev.setMonth(prev.getMonth() - 1)
-    const ref     = doc(db, 'users', uid, 'styleHistory', fmt(now))
-    const prevRef = doc(db, 'users', uid, 'styleHistory', fmt(prev))
     const run = async () => {
-      await setDoc(ref, { ...currentStats, savedAt: serverTimestamp() }, { merge: true })
-      const snap = await getDoc(prevRef)
-      if (snap.exists()) {
-        const p = snap.data()
+      await supabase.from('style_history').upsert({
+        user_id: uid, month: fmt(now), data: currentStats,
+      }, { onConflict: 'user_id,month' })
+      const { data: prevRow } = await supabase.from('style_history')
+        .select('data').eq('user_id', uid).eq('month', fmt(prev)).single()
+      if (prevRow?.data) {
+        const p = prevRow.data
         setDelta({
           items:   currentStats.totalItems   - (p.totalItems   || 0),
           outfits: currentStats.totalOutfits - (p.totalOutfits || 0),
@@ -158,7 +168,7 @@ const useStyleHistory = (uid, currentStats) => {
 const useShare = (ref) => useCallback(async () => {
   try {
     const h2c = (await import('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.esm.js')).default
-    const canvas = await h2c(ref.current, { backgroundColor: '#0F0A1E', scale: 2 })
+    const canvas = await h2c(ref.current, { backgroundColor: 'var(--bg-primary)', scale: 2 })
     const a = document.createElement('a')
     a.href = canvas.toDataURL('image/png')
     a.download = 'lama-style-analysis.png'
@@ -185,8 +195,8 @@ const DeltaBadge = ({ val, suffix = '' }) => {
 const EmptyState = ({ onNavigate }) => (
   <div style={{ textAlign: 'center', padding: '60px 24px' }}>
     <p style={{ fontSize: 56, marginBottom: 16 }}>👗</p>
-    <p style={{ fontFamily: 'Playfair Display, serif', fontSize: 22, color: '#F8F5FF', marginBottom: 8 }}>Tủ đồ đang trống</p>
-    <p style={{ color: '#A598C7', fontSize: 14, marginBottom: 24, lineHeight: 1.6 }}>
+    <p style={{ fontFamily: 'Playfair Display, serif', fontSize: 22, color: 'var(--text-primary)', marginBottom: 8 }}>Tủ đồ đang trống</p>
+    <p style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 24, lineHeight: 1.6 }}>
       Thêm ít nhất 1 món đồ để xem<br />phân tích phong cách của bạn
     </p>
     <button className="btn-primary" onClick={onNavigate} style={{ width: 'auto', padding: '12px 28px' }}>
@@ -208,7 +218,7 @@ const renderPieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent })
   )
 }
 
-const AIInsight = ({ items, outfits, styleLabel, avgMatch, hasMatchData }) => {
+const AIInsight = ({ items, outfits }) => {
   const [result, setResult]   = useState(null)
   const [loading, setLoading] = useState(false)
   const [done, setDone]       = useState(false)
@@ -244,42 +254,42 @@ const AIInsight = ({ items, outfits, styleLabel, avgMatch, hasMatchData }) => {
   }
 
   return (
-    <div className="card" style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.15), rgba(244,63,94,0.08))' }}>
+    <div className="card" style={{ background: 'linear-gradient(135deg, rgba(var(--accent-rgb),0.15), rgba(244,63,94,0.08))' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <h3 style={{ fontSize: 16, fontFamily: 'Playfair Display, serif' }}>✨ AI Style Insight</h3>
         {!done
           ? <button onClick={analyze} disabled={loading || items.length === 0} style={{
-              background: 'linear-gradient(135deg, #8B5CF6, #7C3AED)', border: 'none',
+              background: 'linear-gradient(135deg, var(--btn-primary), var(--btn-primary-dark))', border: 'none',
               borderRadius: 99, padding: '6px 14px', color: 'white', fontSize: 12,
               fontWeight: 600, cursor: 'pointer', opacity: loading || items.length === 0 ? 0.5 : 1,
             }}>{loading ? '✦ Đang phân tích...' : '✦ Phân tích ngay'}</button>
           : <button onClick={() => { setDone(false); setResult(null); setErrorMsg('') }}
-              style={{ background: 'none', border: 'none', color: '#A598C7', fontSize: 12, cursor: 'pointer' }}>
+              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer' }}>
               Phân tích lại
             </button>
         }
       </div>
-      {!result && !loading && !errorMsg && <p style={{ color: '#6B5E8A', fontSize: 13, fontStyle: 'italic' }}>Nhấn để Hạ Vy phân tích phong cách của bạn ✨</p>}
-      {loading && <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><div className="spinner" style={{ width: 18, height: 18 }} /><span style={{ color: '#A598C7', fontSize: 13 }}>Đang đọc tủ đồ của bạn...</span></div>}
-      {errorMsg && <p style={{ color: '#F8F5FF', fontSize: 14, lineHeight: 1.7 }}>{errorMsg}</p>}
+      {!result && !loading && !errorMsg && <p style={{ color: 'var(--text-muted)', fontSize: 13, fontStyle: 'italic' }}>Nhấn để Hạ Vy phân tích phong cách của bạn ✨</p>}
+      {loading && <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><div className="spinner" style={{ width: 18, height: 18 }} /><span style={{ color: 'var(--text-muted)', fontSize: 13 }}>Đang đọc tủ đồ của bạn...</span></div>}
+      {errorMsg && <p style={{ color: 'var(--text-primary)', fontSize: 14, lineHeight: 1.7 }}>{errorMsg}</p>}
       {result && (
         <div>
           {result.style_conclusion && (
             <span style={{
-              display: 'inline-block', fontSize: 12, fontWeight: 600, color: '#8B5CF6',
-              background: 'rgba(139,92,246,0.15)', borderRadius: 99, padding: '3px 12px', marginBottom: 10,
+              display: 'inline-block', fontSize: 12, fontWeight: 600, color: 'var(--accent)',
+              background: 'rgba(var(--accent-rgb),0.15)', borderRadius: 99, padding: '3px 12px', marginBottom: 10,
             }}>{result.style_conclusion}</span>
           )}
-          {result.description && <p style={{ color: '#F8F5FF', fontSize: 14, lineHeight: 1.7, margin: '0 0 10px' }}>{result.description}</p>}
+          {result.description && <p style={{ color: 'var(--text-primary)', fontSize: 14, lineHeight: 1.7, margin: '0 0 10px' }}>{result.description}</p>}
           {Array.isArray(result.key_characteristics) && result.key_characteristics.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
               {result.key_characteristics.map((c, i) => (
-                <span key={i} style={{ fontSize: 11, color: '#A598C7', border: '1px solid rgba(165,152,199,0.3)', borderRadius: 99, padding: '2px 10px' }}>{c}</span>
+                <span key={i} style={{ fontSize: 11, color: 'var(--text-muted)', border: '1px solid rgba(165,152,199,0.3)', borderRadius: 99, padding: '2px 10px' }}>{c}</span>
               ))}
             </div>
           )}
           {result.recommendations?.improvement_areas && (
-            <p style={{ color: '#A598C7', fontSize: 12.5, lineHeight: 1.6, margin: 0 }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: 12.5, lineHeight: 1.6, margin: 0 }}>
               💡 {result.recommendations.improvement_areas}
             </p>
           )}
@@ -298,18 +308,18 @@ const TrendScore = ({ items, colorData }) => {
     trend.colors.forEach(c => { if (colorData.some(d => d.name === c)) pts++ })
     return Math.round((pts / total) * 100)
   }, [items, colorData, trend])
-  const col = score >= 70 ? '#10B981' : score >= 40 ? '#F59E0B' : '#F43F5E'
+  const col = score >= 70 ? '#10B981' : score >= 40 ? 'var(--gold)' : '#F43F5E'
   return (
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <h3 style={{ fontSize: 16, fontFamily: 'Playfair Display, serif' }}>🔥 Trend {trend.season} {new Date().getFullYear()}</h3>
         <span style={{ fontSize: 22, fontWeight: 700, color: col }}>{score}%</span>
       </div>
-      <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 99, height: 8, marginBottom: 12 }}>
+      <div style={{ background: 'var(--surface-subtle)', borderRadius: 99, height: 8, marginBottom: 12 }}>
         <div style={{ width: `${score}%`, height: '100%', borderRadius: 99, background: `linear-gradient(90deg, ${col}, ${col}aa)`, transition: 'width 1s ease' }} />
       </div>
-      <p style={{ color: '#A598C7', fontSize: 12, marginBottom: 8 }}>
-        Xu hướng: <span style={{ color: '#F8F5FF' }}>{trend.keywords.join(', ')}</span>
+      <p style={{ color: 'var(--text-muted)', fontSize: 12, marginBottom: 8 }}>
+        Xu hướng: <span style={{ color: 'var(--text-primary)' }}>{trend.keywords.join(', ')}</span>
       </p>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {trend.items.map(t => {
@@ -317,9 +327,9 @@ const TrendScore = ({ items, colorData }) => {
           return (
             <span key={t} style={{
               fontSize: 11, padding: '3px 8px', borderRadius: 99,
-              background: has ? 'rgba(16,185,129,0.2)' : 'rgba(255,255,255,0.05)',
-              color: has ? '#10B981' : '#6B5E8A',
-              border: `1px solid ${has ? '#10B981' : 'rgba(255,255,255,0.1)'}`,
+              background: has ? 'rgba(16,185,129,0.2)' : 'var(--surface-subtle)',
+              color: has ? '#10B981' : 'var(--text-muted)',
+              border: `1px solid ${has ? '#10B981' : 'var(--surface-subtle)'}`,
             }}>{has ? '✓ ' : ''}{t}</span>
           )
         })}
@@ -345,13 +355,13 @@ const VersatilitySection = ({ items, outfits }) => {
       <p style={{ fontSize: 12, color: '#10B981', marginBottom: 8, fontWeight: 600 }}>🏆 Dùng nhiều nhất</p>
       {top3.map((item, i) => (
         <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-          <span style={{ fontSize: 11, color: '#6B5E8A', width: 16 }}>#{i+1}</span>
-          <span style={{ fontSize: 13, color: '#F8F5FF', flex: 1 }}>{item.name || item.type}</span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)', width: 16 }}>#{i+1}</span>
+          <span style={{ fontSize: 13, color: 'var(--text-primary)', flex: 1 }}>{item.name || item.type}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <div style={{ width: 60, height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 99 }}>
-              <div style={{ width: `${Math.min(item.score, 100)}%`, height: '100%', background: '#8B5CF6', borderRadius: 99 }} />
+            <div style={{ width: 60, height: 4, background: 'var(--surface-subtle)', borderRadius: 99 }}>
+              <div style={{ width: `${Math.min(item.score, 100)}%`, height: '100%', background: 'var(--accent)', borderRadius: 99 }} />
             </div>
-            <span style={{ fontSize: 11, color: '#A78BFA', width: 28 }}>{item.outfitCount}x</span>
+            <span style={{ fontSize: 11, color: 'var(--accent-light)', width: 28 }}>{item.outfitCount}x</span>
           </div>
         </div>
       ))}
@@ -360,7 +370,7 @@ const VersatilitySection = ({ items, outfits }) => {
           <p style={{ fontSize: 12, color: '#F43F5E', marginBottom: 8, fontWeight: 600, marginTop: 12 }}>💤 Chưa được dùng</p>
           {unused.map(item => (
             <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <span style={{ fontSize: 13, color: '#A598C7', flex: 1 }}>{item.name || item.type}</span>
+              <span style={{ fontSize: 13, color: 'var(--text-muted)', flex: 1 }}>{item.name || item.type}</span>
               <span style={{ fontSize: 11, color: '#F43F5E' }}>0 outfit</span>
             </div>
           ))}
@@ -383,20 +393,20 @@ const SeasonalCoverage = ({ items }) => {
     <>
       <ResponsiveContainer width="100%" height={180}>
         <RadarChart data={radarData}>
-          <PolarGrid stroke="rgba(139,92,246,0.2)" />
-          <PolarAngleAxis dataKey="subject" tick={{ fill: '#A598C7', fontSize: 12 }} />
-          <Radar dataKey="score" stroke="#8B5CF6" fill="#8B5CF6" fillOpacity={0.25} />
+          <PolarGrid stroke="rgba(var(--accent-rgb),0.2)" />
+          <PolarAngleAxis dataKey="subject" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
+          <Radar dataKey="score" stroke="var(--accent)" fill="var(--accent)" fillOpacity={0.25} />
         </RadarChart>
       </ResponsiveContainer>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 4 }}>
         {coverage.map(c => (
           <div key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 13 }}>{c.label.split(' ')[0]}</span>
-            <div style={{ flex: 1, height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 99 }}>
+            <div style={{ flex: 1, height: 4, background: 'var(--surface-subtle)', borderRadius: 99 }}>
               <div style={{ width: `${c.score}%`, height: '100%', borderRadius: 99,
-                background: c.score >= 70 ? '#10B981' : c.score >= 40 ? '#F59E0B' : '#F43F5E' }} />
+                background: c.score >= 70 ? '#10B981' : c.score >= 40 ? 'var(--gold)' : '#F43F5E' }} />
             </div>
-            <span style={{ fontSize: 11, color: '#A598C7', width: 28 }}>{c.score}%</span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', width: 28 }}>{c.score}%</span>
           </div>
         ))}
       </div>
@@ -445,7 +455,7 @@ export default function StyleAnalysisPage() {
   const sizeData = useMemo(() => {
     const s = {}
     for (const item of items) {
-      const sz = item.size && item.size !== 'Không rõ' ? item.size : null
+      const sz = hasItemSize(item) ? (item.size || item.measurements?.size) : null
       if (!sz) continue
       s[sz] = (s[sz] || 0) + 1
     }
@@ -529,7 +539,7 @@ export default function StyleAnalysisPage() {
     if (!items.some(i => i.type === 'Áo khoác')) list.push('Chưa có áo khoác — item linh hoạt cho mọi outfit')
     if (hasMatchData && avgMatch < 70) list.push('Match % còn thấp — thêm basic items màu trung tính')
     if (!hasMatchData && outfits.length === 0) list.push('Tạo outfit đầu tiên để xem chỉ số phối đồ')
-    const noSize = items.filter(i => !i.size || i.size === 'Không rõ').length
+    const noSize = items.filter(i => !hasItemSize(i)).length
     if (noSize > 0) list.push(`${noSize} món chưa có kích cỡ — thêm size giúp AI gợi ý outfit vừa vặn hơn`)
     if (!list.length) list.push('Tủ đồ của bạn đang rất ổn! Tiếp tục thêm các item phụ kiện')
     return list
@@ -567,11 +577,11 @@ export default function StyleAnalysisPage() {
         <div style={{ display: 'flex', gap: 8 }}>
           {}
           <button onClick={load} disabled={loading} title="Làm mới"
-            style={{ background: 'none', border: 'none', color: '#8B5CF6', fontSize: 20, cursor: 'pointer', opacity: loading ? 0.4 : 1 }}>⟳</button>
+            style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: 20, cursor: 'pointer', opacity: loading ? 0.4 : 1 }}>⟳</button>
           {}
           <button onClick={share} style={{
-            background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.3)',
-            borderRadius: 99, padding: '6px 12px', color: '#A78BFA', fontSize: 12, cursor: 'pointer',
+            background: 'rgba(var(--accent-rgb),0.15)', border: '1px solid rgba(var(--accent-rgb),0.3)',
+            borderRadius: 99, padding: '6px 12px', color: 'var(--accent-light)', fontSize: 12, cursor: 'pointer',
           }}>📸 Lưu ảnh</button>
         </div>
       </div>
@@ -587,25 +597,25 @@ export default function StyleAnalysisPage() {
           ].map(({ icon, label, val, delta: d, suffix='' }) => (
             <div key={label} className="card" style={{ textAlign: 'center', padding: 14 }}>
               <p style={{ fontSize: 24 }}>{icon}</p>
-              <p style={{ fontSize: 20, fontWeight: 700, color: '#A78BFA' }}>
+              <p style={{ fontSize: 20, fontWeight: 700, color: 'var(--accent-light)' }}>
                 {val === null ? 'N/A' : <><AnimCount target={val} />{suffix}</>}
                 <DeltaBadge val={d} suffix={suffix} />
               </p>
-              <p style={{ fontSize: 11, color: '#A598C7' }}>{label}</p>
+              <p style={{ fontSize: 11, color: 'var(--text-muted)' }}>{label}</p>
             </div>
           ))}
         </div>
 
         {}
         {styleLabel && (
-          <div className="card" style={{ textAlign: 'center', background: 'linear-gradient(135deg, rgba(139,92,246,0.2), rgba(244,63,94,0.1))' }}>
-            <p style={{ color: '#A598C7', fontSize: 13, marginBottom: 6 }}>Phong cách chủ đạo</p>
+          <div className="card" style={{ textAlign: 'center', background: 'linear-gradient(135deg, rgba(var(--accent-rgb),0.2), rgba(244,63,94,0.1))' }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 6 }}>Phong cách chủ đạo</p>
             <p style={{ fontFamily: 'Playfair Display, serif', fontSize: 28, marginBottom: 6,
-              background: 'linear-gradient(135deg, #8B5CF6, #F43F5E)',
+              background: 'linear-gradient(135deg, var(--accent), #F43F5E)',
               WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
               {styleLabel}
             </p>
-            <p style={{ color: '#A598C7', fontSize: 12 }}>{describeStyleLabel(styleLabel)}</p>
+            <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>{describeStyleLabel(styleLabel)}</p>
           </div>
         )}
 
@@ -618,13 +628,13 @@ export default function StyleAnalysisPage() {
 
         {}
         <div className="card">
-          <div style={{ display: 'flex', background: '#0F0A1E', borderRadius: 10, padding: 3, marginBottom: 16, gap: 2 }}>
+          <div style={{ display: 'flex', background: 'var(--bg-primary)', borderRadius: 10, padding: 3, marginBottom: 16, gap: 2 }}>
             {CHART_TABS.map(tab => (
               <button key={tab} onClick={() => setChartTab(tab)} style={{
                 flex: 1, padding: '7px 2px', borderRadius: 8, border: 'none', cursor: 'pointer',
                 fontSize: 11, fontWeight: 500, transition: 'all 0.2s',
-                background: chartTab === tab ? 'linear-gradient(135deg, #8B5CF6, #7C3AED)' : 'none',
-                color: chartTab === tab ? 'white' : '#A598C7',
+                background: chartTab === tab ? 'linear-gradient(135deg, var(--btn-primary), var(--btn-primary-dark))' : 'none',
+                color: chartTab === tab ? 'white' : 'var(--text-muted)',
               }}>{tab}</button>
             ))}
           </div>
@@ -633,9 +643,9 @@ export default function StyleAnalysisPage() {
           {chartTab === 'Loại' && typeData.length > 0 && (
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={typeData} layout="vertical">
-                <XAxis type="number" allowDecimals={false} tick={{ fill: '#A598C7', fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" tick={{ fill: '#A598C7', fontSize: 11 }} width={70} />
-                <Tooltip contentStyle={{ background: '#1A1230', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 8, color: '#F8F5FF' }} />
+                <XAxis type="number" allowDecimals={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+                <YAxis type="category" dataKey="name" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} width={70} />
+                <Tooltip contentStyle={{ background: 'var(--bg-primary)', border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 8, color: 'var(--text-primary)' }} />
                 <Bar dataKey="value" radius={[0,4,4,0]}>
                   {}
                   {typeData.map((entry, i) => <Cell key={entry.name} fill={FALLBACK_COLORS[i % FALLBACK_COLORS.length]} />)}
@@ -653,7 +663,7 @@ export default function StyleAnalysisPage() {
                     dataKey="value" paddingAngle={3} label={renderPieLabel} labelLine={false}>
                     {colorData.map((entry, i) => <Cell key={entry.name} fill={getColor(entry.name, i)} />)}
                   </Pie>
-                  <Tooltip contentStyle={{ background: '#1A1230', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 8, color: '#F8F5FF' }} />
+                  <Tooltip contentStyle={{ background: 'var(--bg-primary)', border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 8, color: 'var(--text-primary)' }} />
                 </PieChart>
               </ResponsiveContainer>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
@@ -662,11 +672,11 @@ export default function StyleAnalysisPage() {
                     <div style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
                       background: getColor(item.name, i),
                       border: item.name === 'Trắng' ? '1px solid #444' : 'none' }} />
-                    <span style={{ fontSize: 12, color: '#A598C7', flex: 1, minWidth: 0,
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)', flex: 1, minWidth: 0,
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {item.name}
                     </span>
-                    <span style={{ fontSize: 12, color: '#A78BFA', flexShrink: 0 }}>{item.value}</span>
+                    <span style={{ fontSize: 12, color: 'var(--accent-light)', flexShrink: 0 }}>{item.value}</span>
                   </div>
                 ))}
               </div>
@@ -679,17 +689,17 @@ export default function StyleAnalysisPage() {
               <>
                 {dominantSize && (
                   <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-                    <span style={{ fontSize: 12, color: '#A78BFA', background: 'rgba(139,92,246,0.15)', padding: '3px 10px', borderRadius: 20 }}>
+                    <span style={{ fontSize: 12, color: 'var(--accent-light)', background: 'rgba(var(--accent-rgb),0.15)', padding: '3px 10px', borderRadius: 20 }}>
                       Phổ biến nhất: <strong>{dominantSize}</strong>
                     </span>
                   </div>
                 )}
                 <ResponsiveContainer width="100%" height={Math.max(100, sizeData.length * 32)}>
                   <BarChart data={sizeData} layout="vertical" margin={{ right: 24 }}>
-                    <XAxis type="number" allowDecimals={false} tick={{ fill: '#A598C7', fontSize: 11 }} />
-                    <YAxis type="category" dataKey="name" width={52} tick={{ fill: '#F8F5FF', fontSize: 12, fontWeight: 600 }} />
+                    <XAxis type="number" allowDecimals={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+                    <YAxis type="category" dataKey="name" width={52} tick={{ fill: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }} />
                     <Tooltip formatter={v => [`${v} món`, 'Số lượng']}
-                      contentStyle={{ background: '#1A1230', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 8, color: '#F8F5FF' }} />
+                      contentStyle={{ background: 'var(--bg-primary)', border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 8, color: 'var(--text-primary)' }} />
                     <Bar dataKey="value" radius={[0,6,6,0]}>
                       {sizeData.map((entry, i) => <Cell key={entry.name} fill={FALLBACK_COLORS[i % FALLBACK_COLORS.length]} />)}
                     </Bar>
@@ -697,7 +707,7 @@ export default function StyleAnalysisPage() {
                 </ResponsiveContainer>
               </>
             ) : (
-              <p style={{ textAlign: 'center', color: '#6B5E8A', fontSize: 13, padding: 24 }}>
+              <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, padding: 24 }}>
                 Chưa có thông tin size — thêm size khi upload đồ để xem phân bổ
               </p>
             )
@@ -711,16 +721,16 @@ export default function StyleAnalysisPage() {
             occasionData.length > 0 ? (
               <ResponsiveContainer width="100%" height={180}>
                 <BarChart data={occasionData} layout="vertical">
-                  <XAxis type="number" allowDecimals={false} tick={{ fill: '#A598C7', fontSize: 11 }} />
-                  <YAxis type="category" dataKey="name" tick={{ fill: '#A598C7', fontSize: 11 }} width={70} />
-                  <Tooltip contentStyle={{ background: '#1A1230', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 8, color: '#F8F5FF' }} />
+                  <XAxis type="number" allowDecimals={false} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+                  <YAxis type="category" dataKey="name" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} width={70} />
+                  <Tooltip contentStyle={{ background: 'var(--bg-primary)', border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 8, color: 'var(--text-primary)' }} />
                   <Bar dataKey="value" radius={[0,4,4,0]}>
                     {occasionData.map((entry, i) => <Cell key={entry.name} fill={FALLBACK_COLORS[i % FALLBACK_COLORS.length]} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <p style={{ textAlign: 'center', color: '#6B5E8A', fontSize: 13, padding: 24 }}>
+              <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, padding: 24 }}>
                 Chưa đủ dữ liệu để phân tích theo dịp
               </p>
             )
@@ -731,16 +741,19 @@ export default function StyleAnalysisPage() {
         <VersatilitySection items={items} outfits={outfits} />
 
         {}
-        <div className="card" style={{ background: 'linear-gradient(135deg, rgba(139,92,246,0.15), rgba(244,63,94,0.05))' }}>
+        <div className="card" style={{ background: 'linear-gradient(135deg, rgba(var(--accent-rgb),0.15), rgba(244,63,94,0.05))' }}>
           <h3 style={{ fontSize: 16, fontFamily: 'Playfair Display, serif', marginBottom: 10 }}>💡 Gợi ý cải thiện</h3>
           <ul style={{ paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {suggestions.map((tip, i) => (
-              <li key={i} style={{ color: '#A598C7', fontSize: 13 }}>{tip}</li>
+              <li key={i} style={{ color: 'var(--text-muted)', fontSize: 13 }}>{tip}</li>
             ))}
           </ul>
         </div>
 
       </div>
+
+      {/* Ngoài vùng shareRef để ảnh "Lưu ảnh" không chứa liên kết tiếp thị */}
+      <MissingItemsCard />
     </div>
   )
 }

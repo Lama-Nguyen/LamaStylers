@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { login, register, loginWithGoogle, resetPassword, AUTH_ERROR_MESSAGES } from '../services/authService'
+import { login, register, loginWithGoogle, resetPassword, getAuthErrorMessage } from '../services/authService'
 import { useAuth } from '../hooks/useAuth.jsx'
 
 const injectAuthStyles = () => {
@@ -13,8 +13,8 @@ const injectAuthStyles = () => {
       from { opacity: 0; transform: translateY(8px); }
       to   { opacity: 1; transform: translateY(0); }
     }
-    .auth-input:focus { outline: none; border-color: #8B5CF6 !important; box-shadow: 0 0 0 2px rgba(139,92,246,0.2); }
-    .hint-chip:hover { background: rgba(139,92,246,0.25) !important; transform: translateY(-1px); }
+    .auth-input:focus { outline: none; border-color: var(--gold) !important; box-shadow: 0 0 0 2px rgba(var(--gold-rgb),0.25); }
+    .hint-chip:hover { background: rgba(var(--gold-rgb),0.22) !important; transform: translateY(-1px); }
   `
   document.head.appendChild(el)
 }
@@ -33,14 +33,14 @@ const COMPANION_HINTS = [
 const SplashScreen = () => (
   <div style={styles.splash}>
     {}
-    <img src="/icon-192.png" alt="Lama Stylers" style={styles.splashLogo} />
+    <img src="/icon-110.webp" alt="" style={styles.splashLogo} />
     <div style={styles.splashSpinner} />
     <p style={styles.splashText}>Đang khởi động...</p>
   </div>
 )
 
 export default function AuthPage() {
-  const { user, loading: authLoading, setRememberMe } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
 
   const [mode, setMode]           = useState('login')
@@ -78,12 +78,19 @@ export default function AuthPage() {
     if (form.password.length < 6) return setError('Mật khẩu cần ít nhất 6 ký tự')
     setLoading(true)
     try {
-      await setRememberMe(rememberMe)
-      if (mode === 'login') await login(form.email, form.password)
-      else await register(form.email, form.password, form.name)
-      navigate('/home', { replace: true })
+      if (mode === 'login') {
+        await login(form.email, form.password)
+        navigate('/home', { replace: true })
+      } else {
+        const newUser = await register(form.email, form.password, form.name)
+        if (!newUser) {
+          setInfo('Đã gửi email xác minh. Kiểm tra hộp thư (cả mục Spam) rồi bấm link để kích hoạt tài khoản.')
+          return
+        }
+        navigate('/home', { replace: true })
+      }
     } catch (e) {
-      setError(AUTH_ERROR_MESSAGES[e.code] || 'Đã có lỗi xảy ra. Thử lại sau.')
+      setError(getAuthErrorMessage(e, 'Đã có lỗi xảy ra. Thử lại sau.'))
     } finally { setLoading(false) }
   }
 
@@ -98,7 +105,7 @@ export default function AuthPage() {
       await resetPassword(email)
       setInfo('Nếu email này đã đăng ký, bạn sẽ nhận được thư đặt lại mật khẩu trong ít phút (nhớ kiểm tra cả mục Spam).')
     } catch (e) {
-      setError(AUTH_ERROR_MESSAGES[e.code] || 'Không gửi được email. Thử lại sau.')
+      setError(getAuthErrorMessage(e, 'Không gửi được email. Thử lại sau.'))
     } finally { setLoading(false) }
   }
 
@@ -107,12 +114,13 @@ export default function AuthPage() {
     setError('')
     setLoading(true)
     try {
-      await setRememberMe(rememberMe)
+      // Supabase Google login dùng redirect: trình duyệt sẽ rời trang
+      // sang Google, không navigate ngay ở đây (sẽ hủy redirect).
       await loginWithGoogle()
-      navigate('/home', { replace: true })
     } catch (e) {
-      setError(AUTH_ERROR_MESSAGES[e.code] || 'Đăng nhập Google thất bại')
-    } finally { setLoading(false) }
+      setError(getAuthErrorMessage(e, 'Đăng nhập Google thất bại'))
+      setLoading(false)
+    }
   }
 
   return (
@@ -121,7 +129,7 @@ export default function AuthPage() {
       {}
       <div style={styles.logoArea}>
         <div style={styles.logoIconWrap}>
-          <img src="/icon-192.png" alt="Lama Stylers" style={styles.logoImage} />
+          <img src="/icon-110.webp" alt="" style={styles.logoImage} />
         </div>
         <h1 style={styles.logoText}>Lama Stylers</h1>
         <p style={styles.tagline}>Tủ đồ thông minh của bạn</p>
@@ -152,7 +160,7 @@ export default function AuthPage() {
       {}
       <div style={styles.tabs}>
         {['login', 'register'].map(m => (
-          <button key={m}
+          <button key={m} type="button"
             style={{ ...styles.tab, ...(mode === m ? styles.tabActive : {}) }}
             onClick={() => {
               setMode(m); setError(''); setInfo('')
@@ -168,34 +176,35 @@ export default function AuthPage() {
       <div style={styles.form}>
         {mode === 'register' && (
           <div style={styles.field}>
-            <label style={styles.label}>Họ và tên</label>
-            <input className="input-field" name="name" placeholder="Nguyễn Văn A"
+            <label htmlFor="auth-name" style={styles.label}>Họ và tên</label>
+            <input id="auth-name" className="input-field" name="name" placeholder="Nguyễn Văn A"
               value={form.name} onChange={handleChange}
               onKeyDown={e => e.key === 'Enter' && handleSubmit()} />
           </div>
         )}
         <div style={styles.field}>
-          <label style={styles.label}>Email</label>
-          <input className="input-field" name="email" type="email"
+          <label htmlFor="auth-email" style={styles.label}>Email</label>
+          <input id="auth-email" className="input-field" name="email" type="email"
             placeholder="email@example.com"
             value={form.email} onChange={handleChange}
             onKeyDown={e => e.key === 'Enter' && handleSubmit()} />
         </div>
         <div style={styles.field}>
-          <label style={styles.label}>Mật khẩu</label>
+          <label htmlFor="auth-password" style={styles.label}>Mật khẩu</label>
           <div style={styles.passWrap}>
             <input
               className="input-field"
+              id="auth-password"
               name="password"
               type={showPass ? 'text' : 'password'}
               placeholder="••••••••"
               value={form.password}
               onChange={handleChange}
               onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-              style={{ flex: 1, minWidth: 0, paddingRight: 44 }}
+              style={{ flex: 1, minWidth: 0, minHeight: 48, height: 48, paddingRight: 48 }}
             />
             <button type="button" style={styles.eyeBtn}
-              onClick={() => setShowPass(v => !v)} tabIndex={-1}
+              onClick={() => setShowPass(v => !v)}
               aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}>
               {showPass ? '🙈' : '👁️'}
             </button>
@@ -211,7 +220,7 @@ export default function AuthPage() {
               <span style={styles.rememberLabel}>Ghi nhớ đăng nhập</span>
             </label>
             <button type="button" onClick={handleForgot} disabled={loading}
-              style={{ background: 'none', border: 'none', color: '#8B5CF6', fontSize: 13, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>
+              style={{ background: 'none', border: 'none', color: 'var(--gold)', fontSize: 13, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>
               Quên mật khẩu?
             </button>
           </div>
@@ -229,12 +238,12 @@ export default function AuthPage() {
             <span style={{ ...styles.rememberLabel, lineHeight: 1.5 }}>
               Tôi đã đọc và đồng ý với{' '}
               <a href="/terms-of-service" target="_blank" rel="noopener noreferrer"
-                style={{ color: '#8B5CF6', textDecoration: 'underline' }}>
+                style={{ color: 'var(--gold)', textDecoration: 'underline' }}>
                 Điều khoản dịch vụ
               </a>
               {' '}và{' '}
               <a href="/privacy-policy" target="_blank" rel="noopener noreferrer"
-                style={{ color: '#8B5CF6', textDecoration: 'underline' }}>
+                style={{ color: 'var(--gold)', textDecoration: 'underline' }}>
                 Chính sách bảo mật
               </a>
               {' '}của Lama Stylers.
@@ -242,10 +251,10 @@ export default function AuthPage() {
           </label>
         )}
 
-        {error && <p style={styles.errorText}>{error}</p>}
+        {error && <p role="alert" aria-live="polite" style={styles.errorText}>{error}</p>}
         {info && <p style={{ color: '#10B981', fontSize: 13, margin: 0 }}>{info}</p>}
 
-        <button className="btn-primary" onClick={handleSubmit}
+        <button type="button" className="btn-primary" onClick={handleSubmit}
           disabled={loading || (mode === 'register' && !agreedToTerms)}
           style={{ marginTop: 8, opacity: (mode === 'register' && !agreedToTerms) ? 0.5 : 1 }}>
           {loading ? 'Đang xử lý...' : mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
@@ -260,7 +269,7 @@ export default function AuthPage() {
       </div>
 
       {}
-      <button onClick={handleGoogle} disabled={loading}
+      <button type="button" onClick={handleGoogle} disabled={loading}
         style={{ ...styles.googleBtn, ...(loading ? styles.btnDisabled : {}) }}>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -280,17 +289,17 @@ const styles = {
   splash: {
     minHeight: '100vh', display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center', gap: 16,
-    background: '#0F0A1E',
+    background: 'var(--bg-primary)',
   },
 
   splashLogo: { width: 88, height: 88, borderRadius: 28, objectFit: 'cover' },
   splashSpinner: {
     width: 36, height: 36, borderRadius: '50%',
-    border: '3px solid rgba(139,92,246,0.2)',
-    borderTop: '3px solid #8B5CF6',
+    border: '3px solid rgba(var(--accent-rgb),0.2)',
+    borderTop: '3px solid var(--gold)',
     animation: 'spin 0.9s linear infinite',
   },
-  splashText: { color: '#A598C7', fontSize: 14 },
+  splashText: { color: 'var(--text-muted)', fontSize: 14 },
 
   page: {
     minHeight: '100vh', display: 'flex', flexDirection: 'column',
@@ -301,7 +310,7 @@ const styles = {
 
   logoIconWrap: {
     display: 'inline-block', borderRadius: 28, marginBottom: 12,
-    boxShadow: '0 0 32px rgba(139,92,246,0.45), 0 0 0 1px rgba(139,92,246,0.15)',
+    boxShadow: '0 0 32px rgba(var(--gold-rgb),0.4), 0 0 0 1px rgba(var(--gold-rgb),0.2)',
   },
   logoImage: {
     width: 88, height: 88, borderRadius: 28,
@@ -309,14 +318,14 @@ const styles = {
   },
   logoText: {
     fontSize: 36, fontFamily: 'Playfair Display, serif',
-    background: 'linear-gradient(135deg, #8B5CF6, #F43F5E)',
+    background: 'linear-gradient(135deg, var(--gold), #E85D75)',
     WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
   },
-  tagline: { color: '#A598C7', fontSize: 14, marginTop: 6 },
+  tagline: { color: 'var(--text-muted)', fontSize: 14, marginTop: 6 },
 
   hintsSection: { marginBottom: 24 },
   hintsLabel: {
-    color: '#A598C7', fontSize: 12, fontWeight: 500,
+    color: 'var(--text-muted)', fontSize: 12, fontWeight: 500,
     marginBottom: 10, textAlign: 'center',
   },
   hintsGrid: {
@@ -324,52 +333,54 @@ const styles = {
   },
   hintChip: {
     display: 'flex', alignItems: 'center', gap: 8,
-    background: 'rgba(139,92,246,0.1)',
-    border: '1px solid rgba(139,92,246,0.2)',
+    background: 'rgba(var(--gold-rgb),0.1)',
+    border: '1px solid rgba(var(--gold-rgb),0.25)',
     borderRadius: 12, padding: '8px 10px',
     cursor: 'default', transition: 'all 0.2s',
   },
   hintIcon: { fontSize: 16, flexShrink: 0 },
-  hintText: { color: '#C4B5FD', fontSize: 11, lineHeight: 1.3 },
+  hintText: { color: 'var(--gold-light)', fontSize: 11, lineHeight: 1.3 },
 
   tabs: {
-    display: 'flex', background: '#1A1230',
+    display: 'flex', background: 'var(--bg-primary)',
     borderRadius: 12, padding: 4, marginBottom: 20,
   },
   tab: {
     flex: 1, padding: '10px', borderRadius: 10, background: 'none',
-    color: '#A598C7', fontWeight: 500, fontSize: 14, transition: 'all 0.2s',
+    color: 'var(--text-muted)', fontWeight: 500, fontSize: 14, transition: 'all 0.2s',
     border: 'none', cursor: 'pointer',
   },
   tabActive: {
-    background: 'linear-gradient(135deg, #8B5CF6, #7C3AED)',
-    color: 'white', boxShadow: '0 2px 12px rgba(139,92,246,0.3)',
+    background: 'linear-gradient(135deg, var(--gold-light), var(--gold-deep))',
+    color: 'var(--bg-primary)', boxShadow: '0 2px 12px rgba(var(--gold-rgb),0.35)',
   },
 
   form: { display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 20 },
   field: { display: 'flex', flexDirection: 'column', gap: 6 },
-  label: { color: '#A598C7', fontSize: 13, fontWeight: 500 },
+  label: { color: 'var(--text-muted)', fontSize: 13, fontWeight: 500 },
   passWrap: { position: 'relative', display: 'flex', alignItems: 'center' },
   eyeBtn: {
-    position: 'absolute', right: 12, background: 'none', border: 'none',
-    cursor: 'pointer', fontSize: 16, padding: 0, lineHeight: 1,
+    position: 'absolute', right: 4, width: 44, height: 44,
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    background: 'none', border: 'none', cursor: 'pointer',
+    fontSize: 16, padding: 0, lineHeight: 1,
   },
   errorText: { color: '#F43F5E', fontSize: 13, margin: 0 },
 
   rememberRow: { display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' },
-  checkbox: { accentColor: '#8B5CF6', width: 16, height: 16, cursor: 'pointer' },
-  rememberLabel: { color: '#A598C7', fontSize: 13 },
+  checkbox: { accentColor: 'var(--gold)', width: 16, height: 16, cursor: 'pointer' },
+  rememberLabel: { color: 'var(--text-muted)', fontSize: 13 },
 
   divider: { display: 'flex', alignItems: 'center', gap: 12, margin: '8px 0' },
-  dividerLine: { flex: 1, height: 1, background: 'rgba(139,92,246,0.2)' },
-  dividerText: { color: '#6B5E8A', fontSize: 13, whiteSpace: 'nowrap' },
+  dividerLine: { flex: 1, height: 1, background: 'rgba(var(--gold-rgb),0.25)' },
+  dividerText: { color: 'var(--text-muted)', fontSize: 13, whiteSpace: 'nowrap' },
 
   btnDisabled: { opacity: 0.5, cursor: 'not-allowed', pointerEvents: 'none' },
 
   googleBtn: {
     width: '100%', padding: '14px',
-    background: '#1A1230', border: '1px solid rgba(139,92,246,0.2)',
-    borderRadius: 50, color: '#F8F5FF', fontSize: 15, fontWeight: 500,
+    background: 'var(--bg-primary)', border: '1px solid rgba(var(--gold-rgb),0.25)',
+    borderRadius: 50, color: 'var(--text-primary)', fontSize: 15, fontWeight: 500,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     gap: 10, marginTop: 8, cursor: 'pointer', transition: 'all 0.2s',
   },

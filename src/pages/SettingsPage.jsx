@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
-import { db } from '../services/firebase'
+import { supabase } from '../services/supabase'
+import { getAccessToken } from '../services/supabase'
 import { useAuth } from '../hooks/useAuth.jsx'
-import { logout, changePassword, deleteAccount, AUTH_ERROR_MESSAGES } from '../services/authService'
+import { logout, changePassword, deleteAccount, getAuthErrorMessage } from '../services/authService'
 import BodyMeasurementsForm from '../components/wardrobe/BodyMeasurementsForm'
-import { setGeminiApiKey, getGeminiApiKey, testApiKeys, saveGeminiKeyToFirestore, loadGeminiKeyFromFirestore, clearGeminiKeyFromFirestore } from '../services/apiKeyService'
-import { updateAvatar } from '../services/userService'
+import { getGeminiApiKey, testApiKeys, saveGeminiKey, loadGeminiKey, clearGeminiKey } from '../services/apiKeyService'
+import { updateAvatar, updateDisplayName } from '../services/userService'
 import { getDeletedItems, restoreClothingItem } from '../services/wardrobeService'
 import { API_BASE, callApi } from '../services/callApi'
 import { showToast } from '../components/notifications/ToastNotification'
@@ -14,6 +14,8 @@ import { MBQRPayment } from '../components/payment/MBQRPayment'
 import { SupportAdBlock } from '../components/settings/SupportAdBlock'
 import { version as appVersion } from '../../package.json'
 import GiftCodeInput from '../components/settings/GiftCodeInput'
+import { isPremiumPurchaseEnabled } from '../lib/premiumVisibility'
+import { useTheme } from '../hooks/useTheme.jsx'
 
 const PREMIUM_PACKAGES = [
   { id: 'monthly',   name: '1 tháng', price: 25000,  days: 30,  desc: '30 ngày Premium',       popular: false, savings: null  },
@@ -21,10 +23,30 @@ const PREMIUM_PACKAGES = [
   { id: 'yearly',    name: '1 năm',   price: 250000, days: 365, desc: '365 ngày · tiết kiệm 17%', popular: true, savings: '17%' },
 ]
 
+// (v3.1.29) Quyền lợi Premium — dùng chung cho cả khung "Nâng cấp" (Free)
+// và khung "Bạn đang dùng Premium" để user thấy rõ mình được gì.
+const PREMIUM_BENEFITS = [
+  'Gợi ý outfit từ chính tủ đồ của bạn (AI Phân tích sâu)',
+  'Tủ đồ đồng bộ tức thì giữa các thiết bị',
+  'Tạo outfit không giới hạn (Free: 5/ngày)',
+  'Phân tích đồ không giới hạn (Free: 10/ngày)',
+  'Tạo outfit bằng model AI Pro Gemini 2.5',
+  'Nhắn Hạ Vy không giới hạn (Free: 15/ngày)',
+  'Không xem quảng cáo — nhận thưởng ngay',
+  'Ưu tiên hỗ trợ',
+]
+
 export default function SettingsPage() {
 
-  const { user, profile, isPremium, refreshProfile } = useAuth()
+  const { user, profile, isPremium, refreshProfile, applyGiftCodeReceipt } = useAuth()
+  // Đổi màu giao diện (v3.1.45): mặc định bản sáng trắng + xanh dương,
+  // đổi lại được sang bản màu gốc (tối, tím/vàng), nhớ lại cho lần mở sau.
+  const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
+  // Luồng mua Premium tạm ẩn trên deploy công khai (SePay chưa cấu hình) —
+  // chỉ hiện ở localhost hoặc khi VITE_ENABLE_PREMIUM_PURCHASE=true.
+  // Tài khoản đã Premium vẫn thấy trạng thái của mình.
+  const premiumPurchaseEnabled = isPremiumPurchaseEnabled()
   const [searchParams] = useSearchParams()
   const [section, setSection] = useState(() => searchParams.get('section') || null)
   const [pwForm, setPwForm] = useState({ current: '', newPw: '', confirm: '' })
@@ -32,6 +54,18 @@ export default function SettingsPage() {
   const [pwSuccess, setPwSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
   const [avatarUploading, setAvatarUploading] = useState(false)
+  // (v3.1.16) Đổi tên hiển thị — sửa tên trong thẻ hồ sơ đầu trang Cài đặt.
+  const [nameEditing, setNameEditing] = useState(false)
+  const [nameDraft, setNameDraft] = useState('')
+  const [nameSaving, setNameSaving] = useState(false)
+  // (v3.1.33) Profile tải bất đồng bộ — nếu user mở khung đổi tên trước
+  // khi profile về, ô nhập sẽ trống. Đồng bộ lại tên hiện tại vào nháp
+  // ngay khi profile tải xong (chỉ khi user chưa gõ gì).
+  useEffect(() => {
+    if (nameEditing && !nameDraft && (profile?.name || user?.user_metadata?.name)) {
+      setNameDraft(profile?.name || user?.user_metadata?.name || '')
+    }
+  }, [nameEditing, nameDraft, profile?.name, user?.user_metadata?.name])
   // "Google Vision API Key" đã bị xoá khỏi UI + service (I1 trong FIX_NOTES.md):
   // trước đây là field nhập liệu nhưng setVisionApiKey/getVisionApiKey là stub
   // rỗng, không backend nào dùng khái niệm "vision key" riêng biệt — user nhập,
@@ -51,16 +85,18 @@ export default function SettingsPage() {
   useEffect(() => {
     setApiKeys({ gemini: getGeminiApiKey() || '' })
 
-    // Đồng bộ từ Firestore (đa thiết bị) — nếu có key khác thiết bị đã lưu,
+    // Đồng bộ key từ Supabase (đa thiết bị) — nếu có key khác thiết bị đã lưu,
     // ghi đè cache local. Nếu lỗi mạng, giữ nguyên giá trị localStorage.
     if (user?.uid) {
-      loadGeminiKeyFromFirestore(user.uid).then(key => {
+      loadGeminiKey(user.uid).then(key => {
         if (key) setApiKeys(prev => ({ ...prev, gemini: key }))
       })
     }
   }, [user?.uid])
 
   const handleBuyPremium = (pkg) => {
+    // Phòng thủ: không mở modal thanh toán khi luồng mua đang bị ẩn.
+    if (!isPremiumPurchaseEnabled()) return
     setSelectedPkg(pkg)
     setShowPayment(true)
   }
@@ -72,12 +108,49 @@ export default function SettingsPage() {
 
   }
 
+  const handleGiftCodeSuccess = async (receipt) => {
+    const refreshed = await refreshProfile()
+    return applyGiftCodeReceipt(receipt) || refreshed
+  }
+
   const handleCancelPayment = () => {
     setShowPayment(false)
     setSelectedPkg(null)
   }
 
   const handleLogout = async () => { await logout(); navigate('/') }
+
+  // (v3.1.16) Đổi tên hiển thị: lưu vào profiles.name + đồng bộ auth metadata,
+  // rồi refreshProfile để tên mới hiện ngay ở lời chào trang chủ.
+  // (v3.1.29) Sau khi lưu, đọc lại profile và đối chiếu tên đã lưu — nếu
+  // tên lưu khác tên vừa nhập (từng xảy ra: tên hiển thị bị lỗi ký tự),
+  // báo ngay cho user thay vì im lặng.
+  const handleSaveDisplayName = async () => {
+    const clean = nameDraft.trim().replace(/\s+/g, ' ')
+    if (clean.length < 2) {
+      showToast.error('Tên hiển thị cần ít nhất 2 ký tự')
+      return
+    }
+    if (clean === (profile?.name || '')) {
+      setNameEditing(false)
+      return
+    }
+    setNameSaving(true)
+    try {
+      await updateDisplayName(user.uid, clean)
+      const refreshed = await refreshProfile()
+      setNameEditing(false)
+      if (refreshed?.name && refreshed.name !== clean) {
+        showToast.error(`Tên đã lưu ("${refreshed.name}") khác tên vừa nhập — thử đổi lại tên.`)
+      } else {
+        showToast.success('✅ Đã đổi tên hiển thị')
+      }
+    } catch (err) {
+      showToast.error(err.message || 'Không thể đổi tên. Thử lại.')
+    } finally {
+      setNameSaving(false)
+    }
+  }
 
   const handleAvatarChange = async (e) => {
     const file = e.target.files?.[0]
@@ -109,7 +182,7 @@ export default function SettingsPage() {
       setTimeout(() => setPwSuccess(false), 3000)
     } catch (e) {
 
-      setPwError(AUTH_ERROR_MESSAGES[e.code] || 'Lỗi. Thử lại.')
+      setPwError(getAuthErrorMessage(e, 'Lỗi. Thử lại.'))
     } finally { setLoading(false) }
   }
 
@@ -126,7 +199,7 @@ export default function SettingsPage() {
   const handleExportData = async (format = 'json') => {
     setExportLoading(true)
     try {
-      const idToken = await user.getIdToken()
+      const idToken = await getAccessToken()
       const res = await fetch(`${API_BASE}/exportUserData`, {
         method: 'POST',
         headers: {
@@ -141,7 +214,7 @@ export default function SettingsPage() {
         try {
           const errBody = await res.json()
           message = errBody?.error?.message || message
-        } catch (_) {}
+        } catch { /* không đọc được body lỗi, giữ message mặc định */ }
         showToast.error(message)
         return
       }
@@ -210,20 +283,18 @@ export default function SettingsPage() {
     }
     setDelReqLoading(true)
     try {
-      await addDoc(collection(db, 'deletion_requests'), {
-        uid:       user.uid,
-        email:     user.email,
-        types:     delReqTypes,
-        note:      delReqNote.trim(),
-        status:    'pending',
-        createdAt: serverTimestamp(),
+      const { error: delErr } = await supabase.from('deletion_requests').insert({
+        user_id: user.uid,
+        reason: JSON.stringify({ types: delReqTypes, note: delReqNote.trim(), email: user.email }),
+        status: 'pending',
       })
+      if (delErr) throw delErr
       setDelReqSent(true)
       showToast.success('Yêu cầu đã gửi! Chúng tôi sẽ xử lý trong 30 ngày làm việc.')
 
       // Cảnh báo Telegram cho đội vận hành — fire-and-forget, không chặn UI
-      // (yêu cầu đã ghi Firestore thành công rồi, đây chỉ là bước phụ để
-      // không ai phải tự vào Firestore Console kiểm tra định kỳ).
+      // (yêu cầu đã ghi DB thành công rồi, đây chỉ là bước phụ để
+      // không ai phải tự kiểm tra định kỳ).
       const selectedTypes = Object.entries(delReqTypes).filter(([, v]) => v).map(([k]) => k)
       callApi('notifyDeletionRequest', { types: selectedTypes, note: delReqNote.trim() }, { retry: false })
         .catch(() => {})
@@ -249,7 +320,7 @@ export default function SettingsPage() {
     } catch (e) {
       console.error('Xoá tài khoản thất bại:', e)
 
-      setDeleteError(AUTH_ERROR_MESSAGES[e.code] || 'Xóa thất bại. Thử lại.')
+      setDeleteError(getAuthErrorMessage(e, 'Xóa thất bại. Thử lại.'))
       setDeleteLoading(false)
     }
   }
@@ -257,7 +328,7 @@ export default function SettingsPage() {
   const handleSaveApiKeys = async () => {
     if (!apiKeys.gemini.trim()) { showToast.error('Vui lòng nhập Gemini API Key'); return }
     try {
-      await saveGeminiKeyToFirestore(apiKeys.gemini.trim(), user?.uid)
+      await saveGeminiKey(apiKeys.gemini.trim(), user?.uid)
       setApiSaveSuccess(true)
       setTimeout(() => setApiSaveSuccess(false), 3000)
     } catch (e) {
@@ -267,7 +338,7 @@ export default function SettingsPage() {
 
   const handleClearApiKeys = async () => {
     try {
-      await clearGeminiKeyFromFirestore(user?.uid)
+      await clearGeminiKey(user?.uid)
       setApiKeys(prev => ({ ...prev, gemini: '' }))
       showToast.success('Đã xoá key')
     } catch (e) {
@@ -289,7 +360,7 @@ export default function SettingsPage() {
 
   return (
     <div style={{ paddingBottom: 80 }}>
-      <div className="page-header"><h2>Cài đặt</h2></div>
+      <div className="page-header animate__animated animate__fadeInDown"><h2>Cài đặt</h2></div>
       <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
 
         {}
@@ -316,18 +387,18 @@ export default function SettingsPage() {
             ) : (
               <div style={{
                 width: 52, height: 52, borderRadius: '50%',
-                background: 'linear-gradient(135deg, #8B5CF6, #F43F5E)',
+                background: 'linear-gradient(135deg, var(--btn-primary), #F43F5E)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontSize: 22, opacity: avatarUploading ? 0.5 : 1,
               }}>
-                {user?.displayName?.[0]?.toUpperCase() || '?'}
+                {profile?.name?.[0]?.toUpperCase() || user?.user_metadata?.name?.[0]?.toUpperCase() || '?'}
               </div>
             )}
             {}
             <div style={{
               position: 'absolute', bottom: -2, right: -2,
               width: 20, height: 20, borderRadius: '50%',
-              background: '#8B5CF6', border: '2px solid #1A1230',
+              background: 'var(--accent)', border: '2px solid var(--bg-primary)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 10,
             }}>
@@ -342,62 +413,138 @@ export default function SettingsPage() {
               style={{ display: 'none' }}
             />
           </label>
-          <div>
-            <p style={{ fontWeight: 600, fontSize: 16 }}>{profile?.name || user?.displayName}</p>
-            <p style={{ color: '#A598C7', fontSize: 13 }}>{user?.email}</p>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {nameEditing ? (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input
+                  value={nameDraft}
+                  onChange={e => setNameDraft(e.target.value)}
+                  maxLength={50}
+                  placeholder="Tên hiển thị mới"
+                  autoFocus
+                  onKeyDown={e => { if (e.key === 'Enter') handleSaveDisplayName() }}
+                  style={{ flex: 1, minWidth: 0, background: 'var(--bg-elevated)', border: '1px solid rgba(var(--accent-rgb),0.4)', borderRadius: 10, padding: '8px 10px', color: 'var(--text-primary)', fontSize: 15, outline: 'none' }}
+                />
+                <button className="btn-primary" onClick={handleSaveDisplayName} disabled={nameSaving || !nameDraft.trim()}
+                  style={{ padding: '8px 12px', fontSize: 14, flexShrink: 0 }}>
+                  {nameSaving ? '⏳' : 'Lưu'}
+                </button>
+                <button onClick={() => setNameEditing(false)} disabled={nameSaving}
+                  style={{ background: 'transparent', border: '1px solid rgba(var(--accent-rgb),0.25)', borderRadius: 10, padding: '8px 10px', color: 'var(--text-muted)', fontSize: 14, cursor: 'pointer', flexShrink: 0 }}>
+                  Hủy
+                </button>
+              </div>
+            ) : (
+              <p style={{ fontWeight: 600, fontSize: 16 }}>{profile?.name || user?.user_metadata?.name || <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>Chưa đặt tên</span>}</p>
+            )}
+            <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>{user?.email}</p>
+            {!nameEditing && (
+              <button
+                onClick={() => { setNameDraft(profile?.name || user?.user_metadata?.name || ''); setNameEditing(true) }}
+                style={{ background: 'transparent', border: 'none', color: 'var(--accent-light)', fontSize: 13, padding: '4px 0 0', cursor: 'pointer' }}
+              >
+                ✏️ Đổi tên hiển thị
+              </button>
+            )}
           </div>
         </div>
 
-        {}
-        <div className="card" style={{ border: isPremium ? '1px solid rgba(139,92,246,0.5)' : '1px solid rgba(245,158,11,0.3)', background: isPremium ? 'rgba(139,92,246,0.05)' : 'rgba(245,158,11,0.04)' }}>
+        {/* Giao diện (v3.1.45): mặc định bản sáng trắng + xanh dương,
+            đổi lại được sang bản màu gốc (tối, tím/vàng). Lựa chọn được
+            nhớ lại cho lần mở sau (localStorage). */}
+        <div className="card">
+          <p style={{ fontWeight: 600, fontSize: 15, marginBottom: 4 }}>🎨 Giao diện</p>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
+            Mặc định là bản sáng (trắng + xanh dương). Bạn có thể đổi lại sang bản màu gốc bất cứ lúc nào.
+          </p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              aria-pressed={theme === 'light'}
+              style={{
+                flex: 1, padding: '12px 8px', borderRadius: 12, cursor: 'pointer', fontSize: 14, fontWeight: 600,
+                background: theme === 'light' ? 'var(--btn-primary)' : 'var(--surface-subtle)',
+                color: theme === 'light' ? '#fff' : 'var(--text-primary)',
+                border: theme === 'light' ? '1px solid var(--btn-primary)' : '1px solid var(--border)',
+              }}
+            >
+              ☀️ Bản sáng
+              <span style={{ display: 'block', fontSize: 12, fontWeight: 400, marginTop: 2, opacity: 0.85 }}>Trắng + xanh dương</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme('original')}
+              aria-pressed={theme === 'original'}
+              style={{
+                flex: 1, padding: '12px 8px', borderRadius: 12, cursor: 'pointer', fontSize: 14, fontWeight: 600,
+                background: theme === 'original' ? '#1C1436' : 'var(--surface-subtle)',
+                color: theme === 'original' ? '#FBF7F0' : 'var(--text-primary)',
+                border: theme === 'original' ? '1px solid #7C3AED' : '1px solid var(--border)',
+              }}
+            >
+              🌙 Bản gốc
+              <span style={{ display: 'block', fontSize: 12, fontWeight: 400, marginTop: 2, opacity: 0.85 }}>Tối, tím + vàng</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Thẻ Nâng cấp Premium: ẩn trên deploy công khai khi SePay chưa
+            cấu hình (isPremiumPurchaseEnabled). Tài khoản đã Premium vẫn
+            thấy thẻ này để xem trạng thái. */}
+        {(premiumPurchaseEnabled || isPremium) && (
+        <div className="card" style={{ border: isPremium ? '1px solid rgba(var(--accent-rgb),0.5)' : '1px solid rgba(var(--gold-rgb),0.3)', background: isPremium ? 'rgba(var(--accent-rgb),0.05)' : 'rgba(var(--gold-rgb),0.04)' }}>
           <button style={s.sectionBtn} onClick={() => setSection(section === 'premium' ? null : 'premium')}>
             <span>{isPremium ? '⭐ Premium (đang kích hoạt)' : '👑 Nâng cấp Premium'}</span>
-            <span style={{ color: '#F59E0B' }}>{section === 'premium' ? '▲' : '▼'}</span>
+            <span style={{ color: 'var(--gold)' }}>{section === 'premium' ? '▲' : '▼'}</span>
           </button>
           {section === 'premium' && (
             <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
               {isPremium ? (
                 <div style={{ textAlign: 'center', padding: '12px 0' }}>
                   <p style={{ fontSize: 36, marginBottom: 8 }}>⭐</p>
-                  <p style={{ fontWeight: 600, color: '#A78BFA' }}>Bạn đang dùng Premium!</p>
-                  <p style={{ color: '#6B5E8A', fontSize: 13, marginTop: 4 }}>Tạo outfit không giới hạn, không quảng cáo</p>
-                  <GiftCodeInput onSuccess={refreshProfile} />
+                  <p style={{ fontWeight: 600, color: 'var(--accent-light)' }}>Bạn đang dùng Premium!</p>
+                  <div style={{ textAlign: 'left', maxWidth: 420, margin: '12px auto 0' }}>
+                    {PREMIUM_BENEFITS.map(b => (
+                      <p key={b} style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 3 }}>✓ {b}</p>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <>
-                  <div style={{ background: 'rgba(245,158,11,0.1)', borderRadius: 10, padding: 12, marginBottom: 4 }}>
-                    <p style={{ color: '#F59E0B', fontWeight: 600, marginBottom: 6 }}>✨ Quyền lợi Premium</p>
-                    {['Tạo outfit không giới hạn', 'Không xem quảng cáo', 'Phân tích phong cách nâng cao', 'Ưu tiên hỗ trợ'].map(b => (
-                      <p key={b} style={{ color: '#A598C7', fontSize: 13, marginBottom: 3 }}>✓ {b}</p>
+                  <div style={{ background: 'rgba(var(--gold-rgb),0.1)', borderRadius: 10, padding: 12, marginBottom: 4 }}>
+                    <p style={{ color: 'var(--gold)', fontWeight: 600, marginBottom: 6 }}>✨ Quyền lợi Premium</p>
+                    {PREMIUM_BENEFITS.map(b => (
+                      <p key={b} style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 3 }}>✓ {b}</p>
                     ))}
                   </div>
                   {PREMIUM_PACKAGES.map(pkg => (
                     <div key={pkg.id} style={{
                       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                       padding: '12px 14px', borderRadius: 12,
-                      background: pkg.popular ? 'rgba(139,92,246,0.15)' : 'rgba(255,255,255,0.04)',
-                      border: pkg.popular ? '2px solid #8B5CF6' : '1px solid rgba(139,92,246,0.15)',
+                      background: pkg.popular ? 'rgba(var(--accent-rgb),0.15)' : 'var(--surface-subtle)',
+                      border: pkg.popular ? '2px solid var(--accent)' : '1px solid rgba(var(--accent-rgb),0.15)',
                     }}>
                       <div>
                         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                           <span style={{ fontWeight: 600, fontSize: 15 }}>{pkg.name}</span>
-                          {pkg.popular && <span style={{ background: '#8B5CF6', color: '#fff', fontSize: 9, padding: '2px 7px', borderRadius: 50, fontWeight: 700 }}>TỐT NHẤT</span>}
+                          {pkg.popular && <span style={{ background: 'var(--btn-primary)', color: '#fff', fontSize: 9, padding: '2px 7px', borderRadius: 50, fontWeight: 700 }}>TỐT NHẤT</span>}
                           {pkg.savings && <span style={{ background: 'rgba(16,185,129,0.2)', color: '#10B981', fontSize: 10, padding: '2px 7px', borderRadius: 50 }}>🔥 -{pkg.savings}</span>}
                         </div>
-                        <p style={{ color: '#6B5E8A', fontSize: 12, marginTop: 2 }}>{pkg.desc}</p>
-                        <p style={{ color: '#4B4268', fontSize: 11, marginTop: 1 }}>
+                        <p style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>{pkg.desc}</p>
+                        <p style={{ color: 'var(--bg-elevated)', fontSize: 11, marginTop: 1 }}>
                           ~{Math.round(pkg.price / pkg.days).toLocaleString('vi-VN')}đ/ngày
                         </p>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span style={{ fontWeight: 700, fontSize: 17, color: '#A78BFA' }}>{pkg.price.toLocaleString('vi-VN')}đ</span>
+                        <span style={{ fontWeight: 700, fontSize: 17, color: 'var(--accent-light)' }}>{pkg.price.toLocaleString('vi-VN')}đ</span>
                         <button
                           onClick={() => handleBuyPremium(pkg)}
                           disabled={showPayment}
                           style={{
                             background: showPayment && selectedPkg?.id === pkg.id
-                              ? 'rgba(139,92,246,0.3)'
-                              : 'linear-gradient(135deg,#8B5CF6,#F43F5E)',
+                              ? 'rgba(var(--accent-rgb),0.3)'
+                              : 'linear-gradient(135deg,var(--btn-primary),#F43F5E)',
                             border: 'none', borderRadius: 50, padding: '8px 14px',
                             color: '#fff', fontWeight: 600, fontSize: 13,
                             cursor: showPayment ? 'not-allowed' : 'pointer',
@@ -410,29 +557,34 @@ export default function SettingsPage() {
                       </div>
                     </div>
                   ))}
-                  <GiftCodeInput onSuccess={refreshProfile} />
                 </>
               )}
             </div>
           )}
+        </div>
+        )}
+
+        {/* Nhập mã quà tặng — luôn hiển thị, không phụ thuộc luồng mua Premium */}
+        <div className="card" style={{ border: '1px solid rgba(var(--accent-rgb),0.4)' }}>
+          <GiftCodeInput onSuccess={handleGiftCodeSuccess} />
         </div>
 
         {}
         <SupportAdBlock />
 
         {}
-        <div className="card" style={{ border: '1px solid rgba(139,92,246,0.4)' }}>
+        <div className="card" style={{ border: '1px solid rgba(var(--accent-rgb),0.4)' }}>
           <button style={s.sectionBtn} onClick={() => setSection(section === 'api' ? null : 'api')}>
             <span>🔑 API Keys cá nhân</span>
-            <span style={{ color: '#8B5CF6' }}>{section === 'api' ? '▲' : '▼'}</span>
+            <span style={{ color: 'var(--accent)' }}>{section === 'api' ? '▲' : '▼'}</span>
           </button>
           {section === 'api' && !isPremium && (
-            <div style={{ marginTop: 16, background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 8, padding: 14 }}>
-              <p style={{ color: '#F59E0B', fontSize: 13, marginBottom: 8 }}>
+            <div style={{ marginTop: 16, background: 'rgba(var(--gold-rgb),0.1)', border: '1px solid rgba(var(--gold-rgb),0.3)', borderRadius: 8, padding: 14 }}>
+              <p style={{ color: 'var(--gold)', fontSize: 13, marginBottom: 8 }}>
                 🔑 Nhập Gemini API Key cá nhân để ưu tiên dùng quota của bạn thay vì quota chung.
                 ưu tiên hơn server chung.
               </p>
-              <p style={{ color: '#A598C7', fontSize: 12 }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>
                 Gói Free vẫn tạo outfit được bình thường (3 lượt/ngày + 2 lượt xem
                 quảng cáo), chỉ là dùng server chung thay vì key riêng của bạn.
               </p>
@@ -440,20 +592,20 @@ export default function SettingsPage() {
           )}
           {section === 'api' && isPremium && (
             <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 8, padding: 12 }}>
-                <p style={{ color: '#A78BFA', fontSize: 12 }}>✦ API Key được đồng bộ riêng tư trong tài khoản của bạn (chỉ bạn đọc được), chỉ gửi lên server AI khi tạo outfit — không dùng cho mục đích khác.</p>
+              <div style={{ background: 'rgba(var(--accent-rgb),0.1)', border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 8, padding: 12 }}>
+                <p style={{ color: 'var(--accent-light)', fontSize: 12 }}>✦ API Key được đồng bộ riêng tư trong tài khoản của bạn (chỉ bạn đọc được), chỉ gửi lên server AI khi tạo outfit — không dùng cho mục đích khác.</p>
                 {}
-                <p style={{ fontSize: 12, color: '#A598C7', marginTop: 8 }}>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
                   ⚠️ Key giờ đồng bộ giữa các thiết bị đăng nhập cùng tài khoản.
                   Hãy tự bảo vệ key của bạn và không lưu key khi dùng chung máy/thiết bị công cộng với người khác.
                 </p>
               </div>
               <div>
-                <label className="label">Gemini API Key <span style={{ color: '#6B5E8A' }}>(tùy chọn — ưu tiên 1, dùng trước server)</span></label>
-                <input className="input-field" type="password" placeholder="AIzaSy..."
+                <label className="label">Gemini API Key <span style={{ color: 'var(--text-muted)' }}>(tùy chọn — ưu tiên 1, dùng trước server)</span></label>
+                <input className="input-field" type="password" placeholder="Dán Gemini API Key của bạn"
                   value={apiKeys.gemini} onChange={e => setApiKeys({ ...apiKeys, gemini: e.target.value })} />
-                <p style={{ color: '#6B5E8A', fontSize: 11, marginTop: 4 }}>
-                  Lấy miễn phí tại <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{ color: '#8B5CF6' }}>aistudio.google.com</a>.
+                <p style={{ color: 'var(--text-muted)', fontSize: 11, marginTop: 4 }}>
+                  Lấy miễn phí tại <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>aistudio.google.com</a>.
                   Không nhập vẫn dùng AI được — hệ thống tự dùng server Premium.
                 </p>
               </div>
@@ -486,7 +638,7 @@ export default function SettingsPage() {
         <div className="card">
           <button style={s.sectionBtn} onClick={() => setSection(section === 'body' ? null : 'body')}>
             <span>📏 Số đo cơ thể</span>
-            <span style={{ color: '#8B5CF6' }}>{section === 'body' ? '▲' : '▼'}</span>
+            <span style={{ color: 'var(--accent)' }}>{section === 'body' ? '▲' : '▼'}</span>
           </button>
           {section === 'body' && <div style={{ marginTop: 16 }}><BodyMeasurementsForm isSettings onSaved={() => setSection(null)} /></div>}
         </div>
@@ -497,7 +649,7 @@ export default function SettingsPage() {
         <div className="card">
           <button style={s.sectionBtn} onClick={() => setSection(section === 'password' ? null : 'password')}>
             <span>🔒 Đổi mật khẩu</span>
-            <span style={{ color: '#8B5CF6' }}>{section === 'password' ? '▲' : '▼'}</span>
+            <span style={{ color: 'var(--accent)' }}>{section === 'password' ? '▲' : '▼'}</span>
           </button>
           {section === 'password' && (
             <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -521,12 +673,12 @@ export default function SettingsPage() {
         <div style={s.card}>
           <button style={s.sectionBtn} onClick={() => setSection(section === 'export' ? null : 'export')}>
             <span>📥 Tải xuống dữ liệu của tôi</span>
-            <span style={{ color: '#8B5CF6' }}>{section === 'export' ? '▲' : '▼'}</span>
+            <span style={{ color: 'var(--accent)' }}>{section === 'export' ? '▲' : '▼'}</span>
           </button>
 
           {section === 'export' && (
             <div style={{ marginTop: 16 }}>
-              <p style={{ color: '#A598C7', fontSize: 13, lineHeight: 1.6, marginBottom: 14 }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, lineHeight: 1.6, marginBottom: 14 }}>
                 Tải xuống toàn bộ dữ liệu tài khoản của bạn (tủ đồ, outfit, thông báo, lịch sử giao dịch...)
                 theo quyền được quy định tại Nghị định 13/2023/NĐ-CP.
               </p>
@@ -535,9 +687,9 @@ export default function SettingsPage() {
                   onClick={() => handleExportData('json')}
                   disabled={exportLoading}
                   style={{
-                    flex: 1, background: 'rgba(139,92,246,0.15)',
-                    border: '1px solid rgba(139,92,246,0.3)', borderRadius: 50,
-                    padding: 13, color: '#8B5CF6', fontWeight: 600, fontSize: 14,
+                    flex: 1, background: 'rgba(var(--accent-rgb),0.15)',
+                    border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 50,
+                    padding: 13, color: 'var(--accent)', fontWeight: 600, fontSize: 14,
                     cursor: 'pointer', opacity: exportLoading ? 0.5 : 1,
                   }}>
                   {exportLoading ? 'Đang tải...' : 'Tải JSON'}
@@ -546,9 +698,9 @@ export default function SettingsPage() {
                   onClick={() => handleExportData('csv')}
                   disabled={exportLoading}
                   style={{
-                    flex: 1, background: 'rgba(139,92,246,0.15)',
-                    border: '1px solid rgba(139,92,246,0.3)', borderRadius: 50,
-                    padding: 13, color: '#8B5CF6', fontWeight: 600, fontSize: 14,
+                    flex: 1, background: 'rgba(var(--accent-rgb),0.15)',
+                    border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 50,
+                    padding: 13, color: 'var(--accent)', fontWeight: 600, fontSize: 14,
                     cursor: 'pointer', opacity: exportLoading ? 0.5 : 1,
                   }}>
                   {exportLoading ? 'Đang tải...' : 'Tải CSV'}
@@ -562,30 +714,30 @@ export default function SettingsPage() {
         <div style={s.card}>
           <button style={s.sectionBtn} onClick={handleToggleDeletedSection}>
             <span>🗑️ Đã xoá gần đây (30 ngày)</span>
-            <span style={{ color: '#8B5CF6' }}>{section === 'deleted' ? '▲' : '▼'}</span>
+            <span style={{ color: 'var(--accent)' }}>{section === 'deleted' ? '▲' : '▼'}</span>
           </button>
 
           {section === 'deleted' && (
             <div style={{ marginTop: 16 }}>
-              <p style={{ color: '#A598C7', fontSize: 13, lineHeight: 1.6, marginBottom: 14 }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, lineHeight: 1.6, marginBottom: 14 }}>
                 Món đồ đã xoá được giữ lại 30 ngày trước khi xoá vĩnh viễn — bạn có thể khôi phục trong thời gian này.
               </p>
               {deletedLoading && (
-                <p style={{ color: '#A598C7', fontSize: 13, textAlign: 'center' }}>Đang tải...</p>
+                <p style={{ color: 'var(--text-muted)', fontSize: 13, textAlign: 'center' }}>Đang tải...</p>
               )}
               {!deletedLoading && deletedItems?.length === 0 && (
-                <p style={{ color: '#A598C7', fontSize: 13, textAlign: 'center' }}>Không có món đồ nào đã xoá gần đây.</p>
+                <p style={{ color: 'var(--text-muted)', fontSize: 13, textAlign: 'center' }}>Không có món đồ nào đã xoá gần đây.</p>
               )}
               {!deletedLoading && deletedItems?.map(item => (
                 <div key={item.id} style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '10px 0', borderBottom: '1px solid rgba(139,92,246,0.1)',
+                  padding: '10px 0', borderBottom: '1px solid rgba(var(--accent-rgb),0.1)',
                 }}>
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ color: '#F8F5FF', fontSize: 14 }}>
+                    <span style={{ color: 'var(--text-primary)', fontSize: 14 }}>
                       {item.display_name || item.type || 'Món đồ'}
                     </span>
-                    <span style={{ color: '#A598C7', fontSize: 12 }}>
+                    <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
                       Đã xoá: {item.deletedAt?.toDate?.()?.toLocaleDateString('vi-VN') || '—'}
                     </span>
                   </div>
@@ -593,8 +745,8 @@ export default function SettingsPage() {
                     onClick={() => handleRestore(item.id)}
                     disabled={restoringId === item.id}
                     style={{
-                      background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.3)',
-                      borderRadius: 50, padding: '8px 14px', color: '#8B5CF6', fontWeight: 600,
+                      background: 'rgba(var(--accent-rgb),0.15)', border: '1px solid rgba(var(--accent-rgb),0.3)',
+                      borderRadius: 50, padding: '8px 14px', color: 'var(--accent)', fontWeight: 600,
                       fontSize: 13, cursor: 'pointer', opacity: restoringId === item.id ? 0.5 : 1,
                       whiteSpace: 'nowrap',
                     }}>
@@ -610,7 +762,7 @@ export default function SettingsPage() {
         <div style={s.card}>
           <button style={s.sectionBtn} onClick={() => setSection(section === 'delreq' ? null : 'delreq')}>
             <span>🛡️ Yêu cầu xóa dữ liệu</span>
-            <span style={{ color: '#8B5CF6' }}>{section === 'delreq' ? '▲' : '▼'}</span>
+            <span style={{ color: 'var(--accent)' }}>{section === 'delreq' ? '▲' : '▼'}</span>
           </button>
 
           {section === 'delreq' && (
@@ -619,17 +771,17 @@ export default function SettingsPage() {
                 <div style={{ textAlign: 'center', padding: '20px 0' }}>
                   <p style={{ fontSize: 32, margin: '0 0 8px' }}>✅</p>
                   <p style={{ color: '#10B981', fontWeight: 600 }}>Yêu cầu đã gửi thành công!</p>
-                  <p style={{ color: '#A598C7', fontSize: 13, lineHeight: 1.6 }}>
+                  <p style={{ color: 'var(--text-muted)', fontSize: 13, lineHeight: 1.6 }}>
                     Chúng tôi sẽ xử lý và phản hồi qua email <strong>{user?.email}</strong> trong vòng 30 ngày làm việc.
                   </p>
                   <button onClick={() => { setDelReqSent(false); setDelReqTypes({ wardrobe: false, payment: false, all: false }); setDelReqNote('') }}
-                    style={{ marginTop: 12, background: 'none', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 50, padding: '8px 20px', color: '#8B5CF6', fontSize: 13, cursor: 'pointer' }}>
+                    style={{ marginTop: 12, background: 'none', border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 50, padding: '8px 20px', color: 'var(--accent)', fontSize: 13, cursor: 'pointer' }}>
                     Gửi yêu cầu khác
                   </button>
                 </div>
               ) : (
                 <>
-                  <p style={{ color: '#A598C7', fontSize: 13, lineHeight: 1.6, marginBottom: 14 }}>
+                  <p style={{ color: 'var(--text-muted)', fontSize: 13, lineHeight: 1.6, marginBottom: 14 }}>
                     Theo quyền của bạn được quy định tại Nghị định 13/2023/NĐ-CP, bạn có thể yêu cầu xóa một phần hoặc toàn bộ dữ liệu.
                     Chọn loại dữ liệu bạn muốn xóa:
                   </p>
@@ -642,10 +794,10 @@ export default function SettingsPage() {
                   ].map(({ key, label, sub }) => (
                     <label key={key} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 12, cursor: 'pointer' }}>
                       <input type="checkbox" checked={delReqTypes[key]} onChange={() => handleDelReqToggle(key)}
-                        style={{ marginTop: 3, accentColor: '#8B5CF6', flexShrink: 0 }} />
+                        style={{ marginTop: 3, accentColor: 'var(--accent)', flexShrink: 0 }} />
                       <span>
-                        <span style={{ color: '#F8F5FF', fontSize: 14 }}>{label}</span>
-                        <span style={{ display: 'block', color: '#6B5E8A', fontSize: 12, marginTop: 2 }}>{sub}</span>
+                        <span style={{ color: 'var(--text-primary)', fontSize: 14 }}>{label}</span>
+                        <span style={{ display: 'block', color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>{sub}</span>
                       </span>
                     </label>
                   ))}
@@ -658,8 +810,8 @@ export default function SettingsPage() {
                     rows={3}
                     style={{
                       width: '100%', marginTop: 4, marginBottom: 14,
-                      background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.2)',
-                      borderRadius: 12, padding: '10px 14px', color: '#F8F5FF',
+                      background: 'rgba(var(--accent-rgb),0.06)', border: '1px solid rgba(var(--accent-rgb),0.2)',
+                      borderRadius: 12, padding: '10px 14px', color: 'var(--text-primary)',
                       fontSize: 13, resize: 'vertical', fontFamily: 'inherit', boxSizing: 'border-box',
                     }}
                   />
@@ -668,9 +820,9 @@ export default function SettingsPage() {
                     onClick={handleSubmitDelReq}
                     disabled={delReqLoading || !Object.values(delReqTypes).some(Boolean)}
                     style={{
-                      width: '100%', background: 'rgba(139,92,246,0.15)',
-                      border: '1px solid rgba(139,92,246,0.3)', borderRadius: 50,
-                      padding: 13, color: '#8B5CF6', fontWeight: 600, fontSize: 14,
+                      width: '100%', background: 'rgba(var(--accent-rgb),0.15)',
+                      border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 50,
+                      padding: 13, color: 'var(--accent)', fontWeight: 600, fontSize: 14,
                       cursor: 'pointer',
                       opacity: (!Object.values(delReqTypes).some(Boolean) || delReqLoading) ? 0.5 : 1,
                     }}>
@@ -687,7 +839,7 @@ export default function SettingsPage() {
           style={{ background: 'none', border: '1px solid rgba(244,63,94,0.3)', borderRadius: 50, padding: 13, color: '#F43F5E', fontSize: 14, cursor: 'pointer', width: '100%' }}>
           🗑️ Xóa tài khoản
         </button>
-        <p style={{ textAlign: 'center', color: '#6B5E8A', fontSize: 12 }}>Lama Stylers v{appVersion}</p>
+        <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>Lama Stylers v{appVersion}</p>
       </div>
 
       {}
@@ -739,7 +891,7 @@ export default function SettingsPage() {
               <button onClick={handleCancelPayment} style={stylesModal.closeBtn}>✕</button>
             </div>
             {}
-            <p style={{ textAlign: 'center', color: '#4B4268', fontSize: 11, margin: '4px 20px 0', paddingBottom: 4 }}>
+            <p style={{ textAlign: 'center', color: 'var(--bg-elevated)', fontSize: 11, margin: '4px 20px 0', paddingBottom: 4 }}>
               Kéo xuống để xem thêm hoặc hủy giao dịch
             </p>
             <MBQRPayment
@@ -762,7 +914,7 @@ export default function SettingsPage() {
 }
 
 const s = {
-  sectionBtn: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', color: '#F8F5FF', fontSize: 15, fontWeight: 500, border: 'none', cursor: 'pointer', padding: 0 }
+  sectionBtn: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', background: 'none', color: 'var(--text-primary)', fontSize: 15, fontWeight: 500, border: 'none', cursor: 'pointer', padding: 0 }
 }
 
 const stylesModal = {
@@ -772,7 +924,7 @@ const stylesModal = {
     zIndex: 1000, padding: 16
   },
   content: {
-    background: '#0F0A1E', borderRadius: 20, maxWidth: 480, width: '100%',
+    background: 'var(--bg-primary)', borderRadius: 20, maxWidth: 480, width: '100%',
 
     maxHeight: '94vh', overflowY: 'auto', position: 'relative',
     WebkitOverflowScrolling: 'touch',
@@ -782,7 +934,7 @@ const stylesModal = {
     padding: '16px 20px 0'
   },
   closeBtn: {
-    background: 'none', border: 'none', color: '#A598C7', fontSize: 18,
+    background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 18,
     cursor: 'pointer', padding: 4
   }
 }

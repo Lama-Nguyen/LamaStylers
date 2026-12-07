@@ -60,7 +60,8 @@ export default function TermsOfServicePage() {
           <p>Bạn giữ toàn quyền sở hữu ảnh và dữ liệu bạn tải lên. Bằng cách sử dụng dịch vụ, bạn cấp cho chúng tôi quyền <strong>hạn chế, không độc quyền</strong> để:</p>
           <ul>
             <li>Lưu trữ và xử lý ảnh nhằm cung cấp tính năng phân tích AI</li>
-            <li>Gửi ảnh tới các API của bên thứ ba (Google Gemini, fal.ai) để xử lý</li>
+            <li>Gửi ảnh tới các API của bên thứ ba (Google Gemini) để xử lý</li>
+            <li>Tách nền ảnh được xử lý ngay trên thiết bị của bạn (không gửi ảnh đi đâu, không tốn phí)</li>
           </ul>
           <p>Chúng tôi <strong>không</strong> dùng ảnh của bạn để huấn luyện AI hay chia sẻ với bên thứ ba vì mục đích thương mại.</p>
         </Section>
@@ -132,14 +133,14 @@ function Section({ title, children }) {
 }
 
 function SubTitle({ children }) {
-  return <h3 style={{ fontSize: 13, fontWeight: 600, color: '#A598C7', margin: '14px 0 8px' }}>{children}</h3>
+  return <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)', margin: '14px 0 8px' }}>{children}</h3>
 }
 
 const s = {
   page: {
     minHeight: '100vh',
-    background: '#0F0A1E',
-    color: '#C4B5FD',
+    background: 'var(--bg-primary)',
+    color: 'var(--accent-light)',
     fontFamily: 'system-ui, -apple-system, sans-serif',
     fontSize: 14,
     lineHeight: 1.7,
@@ -148,32 +149,32 @@ const s = {
   container: { maxWidth: 680, margin: '0 auto' },
   back: {
     background: 'none', border: 'none',
-    color: '#8B5CF6', fontSize: 14,
+    color: 'var(--accent)', fontSize: 14,
     cursor: 'pointer', padding: '0 0 16px', display: 'block',
   },
-  title: { fontSize: 26, fontWeight: 700, color: '#F8F5FF', margin: '0 0 6px' },
-  subtitle: { color: '#6B5E8A', fontSize: 13, margin: '0 0 28px' },
+  title: { fontSize: 26, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px' },
+  subtitle: { color: 'var(--text-muted)', fontSize: 13, margin: '0 0 28px' },
   section: {
     marginBottom: 20,
-    background: '#1A1230',
+    background: 'var(--bg-primary)',
     borderRadius: 16,
     padding: '18px 20px 14px',
-    border: '1px solid rgba(139,92,246,0.15)',
+    border: '1px solid rgba(var(--accent-rgb),0.15)',
   },
   sectionTitle: {
     fontSize: 15,
     fontWeight: 700,
-    color: '#C4B5FD',
+    color: 'var(--accent-light)',
     margin: '0 0 12px',
     paddingBottom: 10,
-    borderBottom: '1px solid rgba(139,92,246,0.15)',
+    borderBottom: '1px solid rgba(var(--accent-rgb),0.15)',
   },
-  link: { color: '#8B5CF6' },
-  footer: { textAlign: 'center', color: '#6B5E8A', fontSize: 12, marginTop: 32 },
+  link: { color: 'var(--accent)' },
+  footer: { textAlign: 'center', color: 'var(--text-muted)', fontSize: 12, marginTop: 32 },
   backBtn: {
-    background: 'rgba(139,92,246,0.15)',
-    border: '1px solid rgba(139,92,246,0.3)',
-    color: '#8B5CF6', borderRadius: 50, padding: '10px 24px',
+    background: 'rgba(var(--accent-rgb),0.15)',
+    border: '1px solid rgba(var(--accent-rgb),0.3)',
+    color: 'var(--accent)', borderRadius: 50, padding: '10px 24px',
     fontSize: 14, cursor: 'pointer', marginTop: 14,
   },
 }
