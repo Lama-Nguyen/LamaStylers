@@ -1,8 +1,8 @@
 'use strict'
 /**
  * Chạy: npm run test:unit (hoặc npx vitest run tests/unit/outfitValidation.test.js
- * để chạy riêng lẻ file này khi debug — không cần Firebase Emulator, đây là
- * unit test thuần cho hàm parse JSON không phụ thuộc Firestore/network).
+ * để chạy riêng lẻ file này khi debug — đây là
+ * unit test thuần cho hàm parse JSON không phụ thuộc network).
  *
  * Bối cảnh (xem FIX_NOTES.md mục F1): ban đầu nghi ngờ bug ở
  * lib/outfit/resultParser.js + lib/schemas.js (stub = {parse: v=>v} không
@@ -20,8 +20,8 @@
  * không chỉ check outer array như trước. Test dưới đây gọi thẳng hàm thật
  * (đã export sẵn ở module.exports), không mock.
  */
-const { describe, test, expect } = require('vitest')
-const { parseOutfitJson, parseJson } = require('../../netlify/functions/lib/aiProviderChain')
+import { describe, test, expect } from 'vitest'
+import {  parseOutfitJson, parseJson  } from '../../api/_lib/aiProviderChain.ts'
 
 describe('parseOutfitJson — validate response AI cho outfit generation (luồng thật)', () => {
 
