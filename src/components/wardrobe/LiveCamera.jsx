@@ -227,7 +227,7 @@ const styles = {
     display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center',
     gap: 12, padding: '16px 16px calc(16px + env(safe-area-inset-bottom))',
-    background: '#0F0A1E',
+    background: 'var(--bg-primary)',
   },
   videoWrap: {
 
@@ -240,10 +240,10 @@ const styles = {
     position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
     alignItems: 'center', justifyContent: 'center', gap: 10, background: 'rgba(0,0,0,.4)',
   },
-  loadingText: { color: '#F8F5FF', fontSize: 13 },
+  loadingText: { color: 'var(--text-primary)', fontSize: 13 },
 
   frameGuide: { position: 'absolute', inset: '12%', pointerEvents: 'none' },
-  corner: { position: 'absolute', width: 28, height: 28, border: '3px solid rgba(139,92,246,0.9)' },
+  corner: { position: 'absolute', width: 28, height: 28, border: '3px solid rgba(var(--accent-rgb),0.9)' },
   cornerTL: { top: 0, left: 0, borderRight: 'none', borderBottom: 'none', borderTopLeftRadius: 8 },
   cornerTR: { top: 0, right: 0, borderLeft: 'none', borderBottom: 'none', borderTopRightRadius: 8 },
   cornerBL: { bottom: 0, left: 0, borderRight: 'none', borderTop: 'none', borderBottomLeftRadius: 8 },
@@ -255,7 +255,7 @@ const styles = {
     padding: '6px 12px', borderRadius: 50, textAlign: 'center', backdropFilter: 'blur(4px)',
   },
   warnBadgeSoft: {
-    background: 'rgba(245,158,11,0.92)', color: '#fff', fontSize: 11, fontWeight: 600,
+    background: 'rgba(var(--gold-rgb),0.92)', color: '#fff', fontSize: 11, fontWeight: 600,
     padding: '6px 12px', borderRadius: 50, textAlign: 'center', backdropFilter: 'blur(4px)',
   },
   okBadge: {
@@ -263,24 +263,24 @@ const styles = {
     padding: '5px 12px', borderRadius: 50, backdropFilter: 'blur(4px)',
   },
 
-  instruction: { color: '#A598C7', fontSize: 12, textAlign: 'center', margin: 0 },
+  instruction: { color: 'var(--text-muted)', fontSize: 12, textAlign: 'center', margin: 0 },
 
   controlRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' },
-  closeBtn: { width: 60, background: 'none', border: 'none', color: '#A598C7', fontSize: 14, cursor: 'pointer' },
+  closeBtn: { width: 60, background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 14, cursor: 'pointer' },
   captureBtn: {
-    width: 64, height: 64, borderRadius: '50%', border: '4px solid #8B5CF6',
-    background: 'rgba(139,92,246,0.15)', display: 'flex', alignItems: 'center',
+    width: 64, height: 64, borderRadius: '50%', border: '4px solid var(--accent)',
+    background: 'rgba(var(--accent-rgb),0.15)', display: 'flex', alignItems: 'center',
     justifyContent: 'center', cursor: 'pointer',
   },
-  captureBtnInner: { width: 48, height: 48, borderRadius: '50%', background: '#8B5CF6' },
+  captureBtnInner: { width: 48, height: 48, borderRadius: '50%', background: 'var(--accent)' },
 
   fallbackBox: { textAlign: 'center', padding: '32px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 },
   fallbackIcon: { fontSize: 40, margin: 0 },
-  fallbackText: { color: '#F8F5FF', fontSize: 14, margin: 0 },
-  fallbackSub: { color: '#A598C7', fontSize: 12, margin: '0 0 12px' },
+  fallbackText: { color: 'var(--text-primary)', fontSize: 14, margin: 0 },
+  fallbackSub: { color: 'var(--text-muted)', fontSize: 12, margin: '0 0 12px' },
   fallbackBtn: {
-    background: 'linear-gradient(135deg,#8B5CF6,#7C3AED)', border: 'none', borderRadius: 12,
+    background: 'linear-gradient(135deg,var(--btn-primary),var(--btn-primary-dark))', border: 'none', borderRadius: 12,
     padding: '12px 24px', color: '#fff', fontWeight: 600, fontSize: 14, cursor: 'pointer',
   },
-  cancelLink: { background: 'none', border: 'none', color: '#6B5E8A', fontSize: 12, marginTop: 8, cursor: 'pointer' },
+  cancelLink: { background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 12, marginTop: 8, cursor: 'pointer' },
 }

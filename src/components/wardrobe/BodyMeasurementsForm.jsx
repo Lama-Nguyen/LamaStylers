@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth.jsx'
-import { saveBodyMeasurements } from '../../services/userService'
+import { saveBodyMeasurements, saveGender } from '../../services/userService'
 
 const FIELDS = [
   { key: 'height',   label: 'Chiều cao (cm)',        placeholder: '165' },
@@ -15,16 +15,19 @@ const FIELDS = [
 
 export default function BodyMeasurementsForm({ onSaved, isSettings = false }) {
   const { user, profile, refreshProfile } = useAuth()
+  // Số đo được lưu trong profile.bodyMeasurements (không phải field gốc của profile).
+  const saved0 = profile?.bodyMeasurements || {}
   const [data, setData] = useState({
-    height:   profile?.height   || '',
-    weight:   profile?.weight   || '',
-    chest:    profile?.chest    || '',
-    waist:    profile?.waist    || '',
-    hips:     profile?.hips     || '',
-    inseam:   profile?.inseam   || '',
-    shoulder: profile?.shoulder || '',
-    sleeve:   profile?.sleeve   || '',
+    height:   saved0.height   || '',
+    weight:   saved0.weight   || '',
+    chest:    saved0.chest    || '',
+    waist:    saved0.waist    || '',
+    hips:     saved0.hips     || '',
+    inseam:   saved0.inseam   || '',
+    shoulder: saved0.shoulder || '',
+    sleeve:   saved0.sleeve   || '',
   })
+  const [gender, setGender] = useState(profile?.gender || '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -36,6 +39,7 @@ export default function BodyMeasurementsForm({ onSaved, isSettings = false }) {
     setLoading(true)
     try {
       await saveBodyMeasurements(user.uid, data)
+      if (gender) await saveGender(user.uid, gender)
       await refreshProfile()
       setSaved(true)
       setTimeout(() => onSaved && onSaved(), 800)
@@ -49,12 +53,29 @@ export default function BodyMeasurementsForm({ onSaved, isSettings = false }) {
   return (
     <div>
       {!isSettings && (
-        <div style={{ background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 10, padding: 12, marginBottom: 16 }}>
-          <p style={{ color: '#A78BFA', fontSize: 13 }}>
+        <div style={{ background: 'rgba(var(--accent-rgb),0.1)', border: '1px solid rgba(var(--accent-rgb),0.3)', borderRadius: 10, padding: 12, marginBottom: 16 }}>
+          <p style={{ color: 'var(--accent-light)', fontSize: 13 }}>
             ✦ Nhập số đo để AI phối đồ chính xác hơn. 5 trường đầu là bắt buộc.
           </p>
         </div>
       )}
+
+      <div role="radiogroup" aria-label="Giới tính" style={{ marginBottom: 16 }}>
+        <label className="label" style={{ fontSize: 12 }}>Giới tính (tuỳ chọn — để gợi ý mua đồ đúng đối tượng)</label>
+        <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+          {[['male', 'Nam'], ['female', 'Nữ'], ['other', 'Khác']].map(([v, l]) => (
+            <button key={v} type="button" role="radio" aria-checked={gender === v}
+              onClick={() => setGender(v)}
+              style={{
+                padding: '8px 16px', borderRadius: 999, fontSize: 14, fontWeight: 600, cursor: 'pointer',
+                border: gender === v ? '1px solid var(--accent)' : '1px solid rgba(var(--accent-rgb),0.35)',
+                background: gender === v ? 'var(--btn-primary-dark)' : 'var(--bg-elevated)', color: gender === v ? '#fff' : 'var(--accent-light)',
+              }}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
         {FIELDS.map(({ key, label, placeholder }) => (
